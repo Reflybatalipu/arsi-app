@@ -30,12 +30,20 @@
                            class="input">
                 </div>
 
-                <div>
-                    <label for="role" class="label"><x-fa name="shield-halved" class="text-ink-4" />Peran</label>
-                    <select name="role" id="role" required class="input cursor-pointer">
-                        <option value="mahasiswa" @selected(old('role') === 'mahasiswa')>Mahasiswa</option>
-                        <option value="ketua_tingkat" @selected(old('role') === 'ketua_tingkat')>Ketua Tingkat</option>
-                    </select>
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="role" class="label"><x-fa name="shield-halved" class="text-ink-4" />Peran</label>
+                        <select name="role" id="role" required class="input cursor-pointer">
+                            <option value="mahasiswa" @selected(old('role') === 'mahasiswa')>Mahasiswa</option>
+                            <option value="ketua_tingkat" @selected(old('role') === 'ketua_tingkat')>Ketua Tingkat</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="kelas" class="label"><x-fa name="users-rectangle" class="text-ink-4" />Kelas / Angkatan</label>
+                        <input type="text" name="kelas" id="kelas" value="{{ old('kelas') }}"
+                               placeholder="mis. TI-3A (opsional)" class="input">
+                    </div>
                 </div>
 
                 <div>

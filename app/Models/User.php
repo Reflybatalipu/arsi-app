@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'email', 'password', 'role'])]
+#[Fillable(['name', 'email', 'password', 'role', 'kelas'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
@@ -86,5 +86,15 @@ class User extends Authenticatable
     public function proyek(): HasMany
     {
         return $this->hasMany(Proyek::class);
+    }
+
+    /**
+     * Keanggotaan pengguna ini sebagai kolaborator di proyek.
+     *
+     * @return HasMany<AnggotaProyek, $this>
+     */
+    public function keanggotaanProyek(): HasMany
+    {
+        return $this->hasMany(AnggotaProyek::class);
     }
 }

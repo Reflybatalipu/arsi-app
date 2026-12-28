@@ -4,9 +4,17 @@
         <input type="text" name="nama" id="nama" value="{{ old('nama', $proyek->nama ?? '') }}" required class="input">
     </div>
 
-    <div>
-        <label for="organisasi" class="label"><x-fa name="building" class="text-ink-4" />Organisasi / Perusahaan</label>
-        <input type="text" name="organisasi" id="organisasi" value="{{ old('organisasi', $proyek->organisasi ?? '') }}" class="input">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+            <label for="organisasi" class="label"><x-fa name="building" class="text-ink-4" />Organisasi / Perusahaan</label>
+            <input type="text" name="organisasi" id="organisasi" value="{{ old('organisasi', $proyek->organisasi ?? '') }}" class="input">
+        </div>
+        <div>
+            <label for="kelas" class="label"><x-fa name="users-rectangle" class="text-ink-4" />Kelas / Angkatan</label>
+            <input type="text" name="kelas" id="kelas"
+                   value="{{ old('kelas', array_key_exists('proyek', get_defined_vars()) ? ($proyek->kelas ?? '') : (auth()->user()->kelas ?? '')) }}"
+                   placeholder="Kosongkan untuk lintas kelas" class="input">
+        </div>
     </div>
 
     <div>

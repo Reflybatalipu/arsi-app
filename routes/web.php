@@ -34,6 +34,7 @@ Route::middleware('guest')->group(function () {
 // Authenticated routes.
 Route::middleware('auth')->group(function () {
     Route::post('/keluar', [AuthController::class, 'destroy'])->name('logout');
+    Route::put('/profil/kelas', [AuthController::class, 'perbaruiKelas'])->name('profil.kelas.update');
 
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
 
@@ -45,6 +46,7 @@ Route::middleware('auth')->group(function () {
     // Modul Proyek (penjadwalan proyek: Gantt, PERT, ketergantungan, tim, kalender).
     Route::resource('proyek', ProyekController::class)->parameters(['proyek' => 'proyek']);
     Route::resource('proyek.tugas', TugasProyekController::class)->parameters(['proyek' => 'proyek', 'tugas' => 'tugas']);
+    Route::patch('/proyek/{proyek}/tugas/{tugas}/progres', [TugasProyekController::class, 'perbaruiProgres'])->name('proyek.tugas.progres');
     Route::resource('proyek.anggota', AnggotaProyekController::class)->parameters(['proyek' => 'proyek', 'anggota' => 'anggota']);
 
     Route::get('/proyek/{proyek}/gantt', [GanttController::class, 'show'])->name('proyek.gantt');

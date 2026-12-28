@@ -86,6 +86,7 @@
             <p class="text-sm text-ink-3">
                 {{ $tanggalAwal->isoFormat('D MMM Y') }} → {{ $tanggalAkhir->isoFormat('D MMM Y') }}
                 · {{ $hasil['durasi_hari_kerja'] }} hari kerja
+                · progres {{ $hasil['progres'] ?? 0 }}%
             </p>
         </div>
         <a href="{{ route('proyek.tugas.index', $proyek) }}" class="btn btn-secondary btn-sm">
@@ -185,12 +186,19 @@
                                     </div>
                                     <div class="relative shrink-0" style="width: {{ $lebarTimeline }}px;">
                                         @if (isset($posisiBar[$item->id]))
-                                            @php $bar = $posisiBar[$item->id]; @endphp
+                                            @php
+                                                $bar = $posisiBar[$item->id];
+                                                $progresGantt = (int) ($jadwal['progres'] ?? 0);
+                                                $statusGantt = $jadwal['status'] ?? $item->status;
+                                            @endphp
                                             <div class="absolute top-1/2 z-10 flex h-6 -translate-y-1/2 items-center overflow-hidden rounded-md px-2 text-[10px] font-semibold text-white shadow-sm ring-1 {{ $jadwal['kritis'] ? 'ring-2 ring-red-500' : 'ring-black/10' }}"
                                                  style="left: {{ $bar['x'] + 2 }}px; width: {{ $bar['lebar'] }}px; background-color: {{ $item->warna }};"
-                                                 title="{{ $item->nama }} · {{ $jadwal['mulai']->isoFormat('D MMM Y') }}–{{ $jadwal['selesai']->isoFormat('D MMM Y') }} ({{ $jadwal['durasi'] }} hari kerja)">
+                                                 title="{{ $item->nama }} · {{ $statusGantt->label() }} ({{ $progresGantt }}%) · {{ $jadwal['mulai']->isoFormat('D MMM Y') }}–{{ $jadwal['selesai']->isoFormat('D MMM Y') }} ({{ $jadwal['durasi'] }} hari kerja)">
+                                                @if ($progresGantt > 0)
+                                                    <span class="pointer-events-none absolute inset-y-0 left-0 bg-black/25" style="width: {{ $progresGantt }}%;"></span>
+                                                @endif
                                                 @if ($bar['lebar'] >= 60)
-                                                    <span class="truncate">{{ $jadwal['durasi'] }}h</span>
+                                                    <span class="relative truncate">{{ $jadwal['durasi'] }}h · {{ $progresGantt }}%</span>
                                                 @endif
                                             </div>
                                         @endif

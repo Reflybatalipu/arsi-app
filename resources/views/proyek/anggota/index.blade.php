@@ -11,10 +11,13 @@
             <h1 class="mt-1 flex items-center gap-2 text-xl font-semibold">
                 <x-fa name="users" class="text-accent" />Anggota Tim
             </h1>
-            <p class="text-sm text-ink-3">Resource proyek: peran, kontak, biaya harian, dan cuti pribadi.</p>
+            <p class="text-sm text-ink-3">
+                Resource proyek: kolaborator akun, peran, tarif harian, dan rekap anggaran
+                (Total Rp {{ number_format((float) ($analisis['total_biaya'] ?? 0), 0, ',', '.') }}).
+            </p>
         </div>
 
-        @can('update', $proyek)
+        @can('kelolaProyek', $proyek)
             <a href="{{ route('proyek.anggota.create', $proyek) }}" class="btn btn-primary">
                 <x-fa name="user-plus" /> Tambah Anggota
             </a>
@@ -27,7 +30,7 @@
         <div class="card p-8 text-center text-sm text-ink-3">
             <x-fa name="users" class="mr-1 text-lg text-ink-4" />
             <p class="mb-3">Belum ada anggota tim di proyek ini.</p>
-            @can('update', $proyek)
+            @can('kelolaProyek', $proyek)
                 <a href="{{ route('proyek.anggota.create', $proyek) }}" class="btn btn-primary btn-sm">
                     <x-fa name="user-plus" /> Tambah Anggota Pertama
                 </a>
@@ -72,9 +75,20 @@
                     </dl>
 
                     <div class="mb-4 flex flex-wrap gap-2 text-[11px]">
+                        @php $rekap = $rekapAnggota[$item->id] ?? null; @endphp
+                        @if ($item->user)
+                            <span class="inline-flex items-center gap-1 rounded-md bg-accent-soft px-2 py-1 font-medium text-accent">
+                                <x-fa name="user-check" />Akun Terhubung
+                            </span>
+                        @endif
                         <span class="inline-flex items-center gap-1 rounded-md bg-surface-2 px-2 py-1 text-ink-2">
-                            <x-fa name="list-check" />{{ $item->tugas_count }} tugas
+                            <x-fa name="list-check" />{{ $item->tugas_count }} tugas ({{ $rekap['total_hari_kerja'] ?? 0 }} hari)
                         </span>
+                        @if (($rekap['total_biaya'] ?? 0) > 0)
+                            <span class="inline-flex items-center gap-1 rounded-md bg-surface-2 px-2 py-1 font-medium text-ink-2">
+                                <x-fa name="coins" />Rp {{ number_format((float) $rekap['total_biaya'], 0, ',', '.') }}
+                            </span>
+                        @endif
                         <span class="inline-flex items-center gap-1 rounded-md bg-surface-2 px-2 py-1 text-ink-2">
                             <x-fa name="calendar-xmark" />{{ $item->cuti_count }} cuti
                         </span>
@@ -84,7 +98,7 @@
                         <a href="{{ route('proyek.anggota.show', [$proyek, $item]) }}" class="btn btn-primary btn-sm">
                             <x-fa name="eye" /> Detail
                         </a>
-                        @can('update', $proyek)
+                        @can('kelolaProyek', $proyek)
                             <a href="{{ route('proyek.anggota.edit', [$proyek, $item]) }}" class="btn btn-secondary btn-sm">
                                 <x-fa name="pen" /> Ubah
                             </a>

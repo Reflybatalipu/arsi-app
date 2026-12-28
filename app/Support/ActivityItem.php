@@ -227,9 +227,11 @@ final class ActivityItem
         if ($this->isTugas()) {
             $mataKuliah = (string) $this->model->getAttribute('mata_kuliah');
             $dosen = (string) $this->model->getAttribute('dosen');
+            $kelas = (string) $this->model->getAttribute('kelas');
 
             return trim(($mataKuliah !== '' ? $mataKuliah : 'Tanpa mata kuliah')
-                .($dosen !== '' ? ' · '.$dosen : ''));
+                .($dosen !== '' ? ' · '.$dosen : '')
+                .($kelas !== '' ? ' · Kelas '.$kelas : ''));
         }
 
         $jenis = (string) $this->model->getAttribute('jenis');
@@ -248,6 +250,7 @@ final class ActivityItem
             $this->judul(),
             $this->model->getAttribute('mata_kuliah'),
             $this->model->getAttribute('dosen'),
+            $this->model->getAttribute('kelas'),
             $this->model->getAttribute('jenis'),
             $this->model->getAttribute('deskripsi'),
         ];

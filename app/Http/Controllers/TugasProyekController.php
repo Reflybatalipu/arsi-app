@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\StatusTugasProyek;
 use App\Http\Requests\StoreTugasProyekRequest;
 use App\Models\Proyek;
 use App\Models\TugasProyek;
+use App\Services\AnalisisSumberDaya;
 use App\Services\PenjadwalProyek;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class TugasProyekController extends Controller
@@ -14,13 +18,14 @@ class TugasProyekController extends Controller
     /**
      * Daftar tugas proyek berurutan sesuai WBS.
      */
-    public function index(Proyek $proyek, PenjadwalProyek $penjadwal): View
+    public function index(Proyek $proyek, PenjadwalProyek $penjadwal, AnalisisSumberDaya $analisisSumberDaya): View
     {
         $this->authorize('view', $proyek);
 
         $hasil = $penjadwal->hitung($proyek);
+        $analisis = $analisisSumberDaya->analisis($proyek, $hasil);
         $daftarTugas = $proyek->tugasProyek()
-            ->with(['anggota:id,nama', 'induk:id,nama'])
+            ->with(['anggota:id,nama,biaya_harian,user_id', 'induk:id,nama'])
             ->get()
             ->keyBy('id');
         $ketergantunganMasuk = $proyek->ketergantungan()
@@ -31,6 +36,7 @@ class TugasProyekController extends Controller
         return view('proyek.tugas.index', compact(
             'proyek',
             'hasil',
+            'analisis',
             'daftarTugas',
             'ketergantunganMasuk',
         ));
@@ -54,6 +60,13 @@ class TugasProyekController extends Controller
     public function store(StoreTugasProyekRequest $request, Proyek $proyek, PenjadwalProyek $penjadwal): RedirectResponse
     {
         $data = $this->pecahData($request->validated());
+        $data['tugas'] = [
+            ...$data['tugas'],
+            ...TugasProyek::selaraskanStatusProgres(
+                $data['tugas']['status'] ?? null,
+                isset($data['tugas']['progres']) ? (int) $data['tugas']['progres'] : null,
+            ),
+        ];
 
         $tugas = $proyek->tugasProyek()->create($data['tugas']);
         $this->simpanPenugasan($tugas, $data['anggota'], $data['peran']);
@@ -114,6 +127,16 @@ class TugasProyekController extends Controller
 
         $data = $this->pecahData($request->validated());
 
+        if (array_key_exists('status', $data['tugas']) || array_key_exists('progres', $data['tugas'])) {
+            $data['tugas'] = [
+                ...$data['tugas'],
+                ...TugasProyek::selaraskanStatusProgres(
+                    $data['tugas']['status'] ?? null,
+                    isset($data['tugas']['progres']) ? (int) $data['tugas']['progres'] : null,
+                ),
+            ];
+        }
+
         $tugas->update($data['tugas']);
         $this->simpanPenugasan($tugas, $data['anggota'], $data['peran']);
 
@@ -138,6 +161,33 @@ class TugasProyekController extends Controller
         return redirect()
             ->route('proyek.tugas.index', $proyek)
             ->with('success', 'Tugas proyek berhasil dihapus.');
+    }
+
+    /**
+     * Perbarui status dan persentase progres tugas proyek secara cepat.
+     */
+    public function perbaruiProgres(Request $request, Proyek $proyek, TugasProyek $tugas): RedirectResponse
+    {
+        $this->authorize('update', $proyek);
+        $this->pastikanMilik($proyek, $tugas);
+
+        if ($tugas->adalahRingkasan()) {
+            return back()->withErrors([
+                'progres' => 'Progres tugas induk dihitung otomatis dari sub-tugasnya.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'status' => ['nullable', Rule::enum(StatusTugasProyek::class)],
+            'progres' => ['nullable', 'integer', 'between:0,100'],
+        ]);
+
+        $tugas->update(TugasProyek::selaraskanStatusProgres(
+            $validated['status'] ?? null,
+            isset($validated['progres']) ? (int) $validated['progres'] : null,
+        ));
+
+        return back()->with('success', 'Progres tugas proyek berhasil diperbarui.');
     }
 
     /**

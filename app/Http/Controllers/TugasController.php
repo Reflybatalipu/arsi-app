@@ -11,17 +11,22 @@ use Illuminate\View\View;
 class TugasController extends Controller
 {
     /**
-     * Daftar seluruh tugas (terlihat oleh semua pengguna login).
+     * Daftar tugas sesuai lingkup kelas pengguna.
      */
     public function index(Request $request): View
     {
         $this->authorize('viewAny', Tugas::class);
 
+        $user = $request->user();
         $tenggat = $request->query('tenggat');
+        $lingkup = $request->query('lingkup');
 
         $tugas = Tugas::query()
+            ->untukPengguna($user)
             ->with('user:id,name')
             ->withCount('diselesaikanOleh')
+            ->when($lingkup === 'kelas' && $user->kelas !== null, fn ($query) => $query->whereRaw('LOWER(kelas) = ?', [mb_strtolower($user->kelas)]))
+            ->when($lingkup === 'umum', fn ($query) => $query->whereNull('kelas'))
             ->when($tenggat === 'lewat', fn ($query) => $query->whereDate('tenggat', '<', today()))
             ->when($tenggat === 'akan', fn ($query) => $query->whereDate('tenggat', '>=', today()))
             ->orderByRaw('tenggat IS NULL, tenggat ASC')

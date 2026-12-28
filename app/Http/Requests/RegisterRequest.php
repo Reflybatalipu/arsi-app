@@ -31,6 +31,7 @@ class RegisterRequest extends FormRequest
             'email' => ['required', 'string', 'lowercase', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'confirmed', Password::defaults()],
             'role' => ['required', new Enum(Role::class)],
+            'kelas' => ['nullable', 'string', 'max:100'],
         ];
     }
 

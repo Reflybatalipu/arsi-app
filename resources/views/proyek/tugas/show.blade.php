@@ -77,6 +77,40 @@
                 <dd><x-priority-badge :priority="$tugas->prioritas" /></dd>
             </div>
             <div class="flex gap-3">
+                <dt class="dt-label"><x-fa name="bars-progress" class="text-ink-4" />Status &amp; Progres</dt>
+                <dd class="flex-1">
+                    @php
+                        $statusDetail = $jadwal['status'] ?? $tugas->status;
+                        $progresDetail = (int) ($jadwal['progres'] ?? $tugas->progres ?? 0);
+                    @endphp
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="rounded-md px-2 py-0.5 text-xs font-semibold {{ $statusDetail->value === 'selesai' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300' : ($statusDetail->value === 'dikerjakan' ? 'bg-accent-soft text-accent' : 'bg-surface-2 text-ink-3') }}">
+                            {{ $statusDetail->label() }}
+                        </span>
+                        <span class="text-xs font-semibold">{{ $progresDetail }}%</span>
+                        @if ($jadwal['ringkasan'] ?? false)
+                            <span class="text-xs text-ink-4">(dirangkum otomatis dari sub-tugas)</span>
+                        @endif
+                    </div>
+                    <div class="mt-1.5 h-2 max-w-xs overflow-hidden rounded-full bg-surface-2">
+                        <div class="h-full rounded-full {{ $progresDetail >= 100 ? 'bg-emerald-600' : 'bg-accent' }}"
+                             style="width: {{ $progresDetail }}%;"></div>
+                    </div>
+                </dd>
+            </div>
+            <div class="flex gap-3">
+                <dt class="dt-label"><x-fa name="money-bill-wave" class="text-ink-4" />Estimasi Biaya</dt>
+                <dd>
+                    @php $biayaTugas = $tugas->hitungBiaya((int) ($jadwal['durasi'] ?? $tugas->durasi)); @endphp
+                    @if ($biayaTugas > 0)
+                        <span class="font-medium">Rp {{ number_format($biayaTugas, 0, ',', '.') }}</span>
+                        <span class="text-xs text-ink-4">({{ $jadwal['durasi'] ?? $tugas->durasi }} hari kerja)</span>
+                    @else
+                        <span class="text-ink-4">-</span>
+                    @endif
+                </dd>
+            </div>
+            <div class="flex gap-3">
                 <dt class="dt-label"><x-fa name="palette" class="text-ink-4" />Warna Bar</dt>
                 <dd class="flex items-center gap-2">
                     <span class="inline-block h-4 w-8 rounded border border-black/10" style="background-color: {{ $tugas->warna }}"></span>
@@ -110,6 +144,36 @@
                 </dd>
             </div>
         </dl>
+
+        @can('update', $proyek)
+            @if (! ($jadwal['ringkasan'] ?? false))
+                <div class="mt-6 border-t border-line pt-4">
+                    <h2 class="mb-2 flex items-center gap-2 text-sm font-semibold">
+                        <x-fa name="bars-progress" class="text-accent" />Perbarui Progres Cepat
+                    </h2>
+                    <form method="POST" action="{{ route('proyek.tugas.progres', [$proyek, $tugas]) }}"
+                          class="flex flex-wrap items-center gap-2">
+                        @csrf
+                        @method('PATCH')
+                        <select name="status" class="input w-auto cursor-pointer py-1.5 text-xs">
+                            @foreach (\App\Enums\StatusTugasProyek::cases() as $opsiStatus)
+                                <option value="{{ $opsiStatus->value }}" @selected($tugas->status === $opsiStatus)>
+                                    {{ $opsiStatus->label() }}
+                                </option>
+                            @endforeach
+                        </select>
+                        <div class="flex items-center gap-1.5">
+                            <input type="number" name="progres" min="0" max="100" value="{{ $tugas->progres }}"
+                                   class="input w-20 py-1.5 text-xs">
+                            <span class="text-xs text-ink-3">%</span>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm">
+                            <x-fa name="floppy-disk" /> Simpan Progres
+                        </button>
+                    </form>
+                </div>
+            @endif
+        @endcan
 
         <div class="mt-6 grid grid-cols-1 gap-4 border-t border-line pt-4 sm:grid-cols-2">
             <div>

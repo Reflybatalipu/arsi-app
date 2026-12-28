@@ -2,6 +2,8 @@
     $dipilih = collect(old('anggota', $anggotaTerpilih ?? []))->map(fn ($v) => (int) $v)->all();
     $warnaTerpilih = old('warna', $tugas->warna ?? \App\Models\TugasProyek::WARNA_BAWAAN);
     $prioritasTerpilih = old('prioritas', isset($tugas) && $tugas->prioritas ? $tugas->prioritas->value : 'sedang');
+    $statusTerpilih = old('status', isset($tugas) && $tugas->status ? $tugas->status->value : 'belum');
+    $progresTerpilih = old('progres', $tugas->progres ?? 0);
 @endphp
 
 <div class="space-y-5">
@@ -42,7 +44,7 @@
         </div>
     </div>
 
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div>
             <label for="durasi" class="label"><x-fa name="hourglass-half" class="text-ink-4" />Durasi (hari kerja)</label>
             <input type="number" name="durasi" id="durasi" min="1" max="365" required
@@ -61,11 +63,28 @@
         </div>
 
         <div>
+            <label for="status" class="label"><x-fa name="circle-half-stroke" class="text-ink-4" />Status</label>
+            <select name="status" id="status" class="input cursor-pointer">
+                @foreach (\App\Enums\StatusTugasProyek::cases() as $status)
+                    <option value="{{ $status->value }}" @selected($statusTerpilih === $status->value)>
+                        {{ $status->label() }}
+                    </option>
+                @endforeach
+            </select>
+        </div>
+
+        <div>
+            <label for="progres" class="label"><x-fa name="bars-progress" class="text-ink-4" />Progres (%)</label>
+            <input type="number" name="progres" id="progres" min="0" max="100"
+                   value="{{ $progresTerpilih }}" class="input">
+        </div>
+
+        <div>
             <label for="warna" class="label"><x-fa name="palette" class="text-ink-4" />Warna Bar Gantt</label>
             <div class="flex items-center gap-2">
                 <input type="color" name="warna" id="warna" value="{{ $warnaTerpilih }}"
                        class="h-10 w-14 cursor-pointer rounded-md border border-stroke bg-surface p-1">
-                <span class="text-xs text-ink-3">Klik untuk memilih warna bar</span>
+                <span class="text-xs text-ink-3">Warna</span>
             </div>
         </div>
     </div>
@@ -73,7 +92,7 @@
     <div>
         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
             <span class="label mb-0"><x-fa name="users" class="text-ink-4" />Alokasi Anggota Tim</span>
-            @can('update', $proyek)
+            @can('kelolaProyek', $proyek)
                 <a href="{{ route('proyek.anggota.create', $proyek) }}" class="chip">
                     <x-fa name="user-plus" /> Tambah Anggota
                 </a>
@@ -109,3 +128,28 @@
         @endif
     </div>
 </div>
+
+@once
+    @push('scripts')
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const status = document.getElementById('status');
+                const progres = document.getElementById('progres');
+                if (!status || !progres) return;
+
+                status.addEventListener('change', function () {
+                    if (status.value === 'selesai') progres.value = 100;
+                    else if (status.value === 'belum') progres.value = 0;
+                    else if (Number(progres.value) >= 100) progres.value = 50;
+                });
+
+                progres.addEventListener('input', function () {
+                    const nilai = Number(progres.value || 0);
+                    if (nilai >= 100) status.value = 'selesai';
+                    else if (nilai > 0) status.value = 'dikerjakan';
+                    else if (status.value === 'selesai') status.value = 'belum';
+                });
+            });
+        </script>
+    @endpush
+@endonce

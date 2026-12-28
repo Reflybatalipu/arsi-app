@@ -40,6 +40,10 @@
                     <dd>{{ $tugas->dosen ?? '-' }}</dd>
                 </div>
                 <div class="flex gap-3">
+                    <dt class="dt-label"><x-fa name="users-rectangle" class="text-ink-4" />Kelas</dt>
+                    <dd>{{ $tugas->kelas ?: 'Semua Kelas (Umum)' }}</dd>
+                </div>
+                <div class="flex gap-3">
                     <dt class="dt-label"><x-fa name="calendar-days" class="text-ink-4" />Tenggat</dt>
                     <dd class="{{ $tugas->isTenggatLewat() ? 'text-red-600 dark:text-red-400' : '' }}">
                         {{ $tugas->tenggat?->isoFormat('D MMM Y') ?? 'Tanpa tenggat' }}

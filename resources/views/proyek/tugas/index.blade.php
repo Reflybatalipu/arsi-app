@@ -13,6 +13,8 @@
             </h1>
             <p class="text-sm text-ink-3">
                 Durasi dalam hari kerja · total {{ $hasil['durasi_hari_kerja'] }} hari kerja
+                · progres {{ $hasil['progres'] ?? 0 }}%
+                · estimasi biaya Rp {{ number_format((float) ($analisis['total_biaya'] ?? 0), 0, ',', '.') }}
                 @if (! $hasil['siklik'])
                     · selesai {{ $hasil['selesai']->isoFormat('D MMM Y') }}
                 @endif
@@ -51,8 +53,9 @@
                     <tr>
                         <th class="px-4 py-3"><x-fa name="sitemap" class="mr-1 text-ink-4" />WBS / Tugas</th>
                         <th class="px-4 py-3"><x-fa name="calendar-days" class="mr-1 text-ink-4" />Jadwal</th>
+                        <th class="px-4 py-3"><x-fa name="bars-progress" class="mr-1 text-ink-4" />Progres</th>
                         <th class="px-4 py-3"><x-fa name="gauge-high" class="mr-1 text-ink-4" />Prioritas</th>
-                        <th class="px-4 py-3"><x-fa name="users" class="mr-1 text-ink-4" />Anggota</th>
+                        <th class="px-4 py-3"><x-fa name="users" class="mr-1 text-ink-4" />Anggota &amp; Biaya</th>
                         <th class="px-4 py-3"><x-fa name="link" class="mr-1 text-ink-4" />Predecessor</th>
                         @can('update', $proyek)
                             <th class="px-4 py-3 text-right"><x-fa name="gears" class="mr-1 text-ink-4" />Aksi</th>
@@ -103,19 +106,46 @@
                                     </div>
                                 </td>
                                 <td class="px-4 py-3">
+                                    @php
+                                        $statusItem = $jadwal['status'] ?? $item->status;
+                                        $progresItem = (int) ($jadwal['progres'] ?? $item->progres ?? 0);
+                                        $warnaStatus = match ($statusItem->value) {
+                                            'selesai' => 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300',
+                                            'dikerjakan' => 'bg-accent-soft text-accent',
+                                            default => 'bg-surface-2 text-ink-3',
+                                        };
+                                    @endphp
+                                    <div class="w-32 space-y-1">
+                                        <div class="flex items-center justify-between gap-1 text-[11px]">
+                                            <span class="rounded px-1.5 py-0.5 font-medium {{ $warnaStatus }}">{{ $statusItem->label() }}</span>
+                                            <span class="font-semibold text-ink-2">{{ $progresItem }}%</span>
+                                        </div>
+                                        <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
+                                            <div class="h-full rounded-full {{ $progresItem >= 100 ? 'bg-emerald-600' : 'bg-accent' }}"
+                                                 style="width: {{ $progresItem }}%;"></div>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="px-4 py-3">
                                     <x-priority-badge :priority="$item->prioritas" />
                                 </td>
                                 <td class="px-4 py-3 text-ink-2">
+                                    @php $biayaItem = (float) ($analisis['biaya_tugas'][$item->id] ?? 0); @endphp
                                     @if ($item->anggota->isEmpty())
                                         <span class="text-ink-4">-</span>
                                     @else
                                         <div class="flex flex-wrap gap-1">
                                             @foreach ($item->anggota as $anggota)
                                                 <span class="inline-flex items-center gap-1 rounded-md bg-surface-2 px-1.5 py-0.5 text-xs" title="{{ $anggota->pivot->peran ?: $anggota->peran }}">
-                                                    <x-fa name="user" class="text-ink-4" />{{ $anggota->nama }}
+                                                    <x-fa name="{{ $anggota->user_id ? 'user-check' : 'user' }}" class="{{ $anggota->user_id ? 'text-accent' : 'text-ink-4' }}" />{{ $anggota->nama }}
                                                 </span>
                                             @endforeach
                                         </div>
+                                        @if ($biayaItem > 0)
+                                            <div class="mt-1 text-xs font-medium text-ink-3">
+                                                <x-fa name="money-bill-wave" class="mr-1 text-ink-4" />Rp {{ number_format($biayaItem, 0, ',', '.') }}
+                                            </div>
+                                        @endif
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-xs text-ink-2">

@@ -75,3 +75,24 @@ test('route terproteksi mengarahkan tamu ke halaman login', function () {
     $this->get(route('tugas.index'))->assertRedirect(route('login'));
     $this->get(route('agenda.index'))->assertRedirect(route('login'));
 });
+
+test('pengguna dapat mendaftar dengan kelas dan memperbarui kelasnya setelah login', function () {
+    $this->post(route('register.store'), [
+        'name' => 'Rina Putri',
+        'email' => 'rina@example.com',
+        'password' => 'password123',
+        'password_confirmation' => 'password123',
+        'role' => 'mahasiswa',
+        'kelas' => 'TI-3A',
+    ])->assertRedirect(route('dashboard'));
+
+    $user = User::firstWhere('email', 'rina@example.com');
+    expect($user->kelas)->toBe('TI-3A');
+
+    $this->actingAs($user)
+        ->from(route('dashboard'))
+        ->put(route('profil.kelas.update'), ['kelas' => 'TI-3B'])
+        ->assertRedirect(route('dashboard'));
+
+    expect($user->fresh()->kelas)->toBe('TI-3B');
+});

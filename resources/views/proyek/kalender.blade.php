@@ -43,7 +43,7 @@
                         @endphp
                         <label class="flex cursor-pointer items-center gap-2 rounded-md border border-line bg-surface-2/60 px-3 py-2 text-sm transition hover:bg-hover {{ $dipilih ? 'border-accent' : '' }}">
                             <input type="checkbox" name="hari_kerja[]" value="{{ $nomor }}" @checked($dipilih)
-                                   class="h-4 w-4 accent-[var(--color-accent)]" @disabled(auth()->id() !== $proyek->user_id)>
+                                   class="h-4 w-4 accent-[var(--color-accent)]" @disabled(! auth()->user()->can('update', $proyek))>
                             <span>{{ $nama }}</span>
                         </label>
                     @endforeach

@@ -52,7 +52,8 @@
                 <x-fa name="users-gear" class="text-accent" />Resource Chart
             </h1>
             <p class="text-sm text-ink-3">
-                Beban kerja tiap anggota · {{ $hasil['durasi_hari_kerja'] }} hari kerja
+                Beban kerja &amp; anggaran tiap anggota · {{ $hasil['durasi_hari_kerja'] }} hari kerja
+                · total estimasi Rp {{ number_format((float) ($analisis['total_biaya'] ?? 0), 0, ',', '.') }}
             </p>
         </div>
         <a href="{{ route('proyek.anggota.index', $proyek) }}" class="btn btn-secondary btn-sm">
@@ -61,6 +62,12 @@
     </div>
 
     @include('proyek._tabs', ['aktif' => 'sumber-daya'])
+
+    <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <x-stat-card label="Total Estimasi Biaya" :value="'Rp '.number_format((float) ($analisis['total_biaya'] ?? 0), 0, ',', '.')" tone="violet" icon="money-bill-wave" />
+        <x-stat-card label="Alokasi Hari-Orang" :value="($analisis['total_hari_orang'] ?? 0).' hari kerja'" tone="blue" icon="users-gear" />
+        <x-stat-card label="Bentrok Beban Kerja" :value="$analisis['jumlah_bentrok']" :tone="$analisis['jumlah_bentrok'] > 0 ? 'red' : 'green'" icon="triangle-exclamation" />
+    </div>
 
     @if ($analisis['jumlah_bentrok'] > 0)
         <div class="mb-6 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/50 dark:text-amber-200">
@@ -84,7 +91,7 @@
         <div class="card p-8 text-center text-sm text-ink-3">
             <x-fa name="users" class="mr-1 text-lg text-ink-4" />
             <p class="mb-3">Belum ada anggota tim untuk ditampilkan di resource chart.</p>
-            @can('update', $proyek)
+            @can('kelolaProyek', $proyek)
                 <a href="{{ route('proyek.anggota.create', $proyek) }}" class="btn btn-primary btn-sm">
                     <x-fa name="user-plus" /> Tambah Anggota
                 </a>
@@ -151,7 +158,10 @@
                                     </div>
                                     <div class="truncate text-[10px] text-ink-4">
                                         {{ $anggota->peran ?: 'Anggota' }}
-                                        @if ($anggota->biaya_harian !== null)
+                                        · {{ $baris['total_hari_kerja'] ?? 0 }}h
+                                        @if (($baris['total_biaya'] ?? 0) > 0)
+                                            · Rp {{ number_format((float) $baris['total_biaya'], 0, ',', '.') }}
+                                        @elseif ($anggota->biaya_harian !== null)
                                             · Rp {{ number_format((float) $anggota->biaya_harian, 0, ',', '.') }}/hari
                                         @endif
                                     </div>

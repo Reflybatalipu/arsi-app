@@ -13,17 +13,25 @@ use Illuminate\View\View;
 class ProyekController extends Controller
 {
     /**
-     * Daftar proyek (terlihat oleh semua pengguna login).
+     * Daftar proyek sesuai lingkup kelas & kolaborasi pengguna.
      */
     public function index(Request $request): View
     {
         $this->authorize('viewAny', Proyek::class);
 
+        $user = $request->user();
+        $lingkup = $request->query('lingkup');
+
         $proyek = Proyek::query()
+            ->untukPengguna($user)
+            ->when($lingkup === 'saya', fn ($query) => $query->dikelolaAtauDiikuti($user))
+            ->when($lingkup === 'kelas' && $user->kelas !== null, fn ($query) => $query->whereRaw('LOWER(kelas) = ?', [mb_strtolower($user->kelas)]))
             ->with('user:id,name')
             ->withCount(['tugasProyek', 'anggota'])
+            ->withExists(['anggota as sebagai_kolaborator' => fn ($query) => $query->where('user_id', $user->id)])
             ->orderByDesc('created_at')
-            ->paginate(9);
+            ->paginate(9)
+            ->withQueryString();
 
         return view('proyek.index', compact('proyek'));
     }
@@ -81,7 +89,7 @@ class ProyekController extends Controller
      */
     public function edit(Proyek $proyek): View
     {
-        $this->authorize('update', $proyek);
+        $this->authorize('kelolaProyek', $proyek);
 
         return view('proyek.edit', compact('proyek'));
     }
@@ -91,7 +99,7 @@ class ProyekController extends Controller
      */
     public function update(StoreProyekRequest $request, Proyek $proyek, PenjadwalProyek $penjadwal): RedirectResponse
     {
-        $this->authorize('update', $proyek);
+        $this->authorize('kelolaProyek', $proyek);
 
         $proyek->update($request->validated());
         $penjadwal->sinkronkan($proyek);

@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['proyek_id', 'nama', 'peran', 'email', 'telepon', 'biaya_harian'])]
+#[Fillable(['proyek_id', 'user_id', 'nama', 'peran', 'email', 'telepon', 'biaya_harian'])]
 class AnggotaProyek extends Model
 {
     /** @use HasFactory<AnggotaProyekFactory> */
@@ -36,6 +36,16 @@ class AnggotaProyek extends Model
     public function proyek(): BelongsTo
     {
         return $this->belongsTo(Proyek::class);
+    }
+
+    /**
+     * Akun pengguna terdaftar yang terhubung ke anggota ini, bila ada.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
     }
 
     /**

@@ -144,13 +144,17 @@
                                 @else
                                     @php
                                         $lebarBar = max($lebarHari - 4, $baris['span'] * $lebarHari - 4);
+                                        $progresBar = (int) ($baris['progres'] ?? 0);
                                     @endphp
                                     <a href="{{ $baris['url'] }}"
                                        class="absolute top-1/2 z-10 flex h-6 -translate-y-1/2 items-center overflow-hidden rounded-md px-2 text-[10px] font-semibold text-white shadow-sm ring-1 {{ $baris['kritis'] ? 'ring-2 ring-red-500' : 'ring-black/10' }}"
                                        style="left: {{ $baris['offset'] * $lebarHari + 2 }}px; width: {{ $lebarBar }}px; background-color: {{ $baris['warna'] }};"
-                                       title="{{ $baris['judul'] }} · {{ $baris['konteks'] }} · {{ $baris['mulai']->isoFormat('D MMM Y') }}–{{ $baris['selesai']->isoFormat('D MMM Y') }} ({{ $baris['span'] }} hari){{ $baris['kritis'] ? ' · Jalur kritis' : '' }}">
+                                       title="{{ $baris['judul'] }} · {{ $baris['konteks'] }} · {{ $baris['status_label'] }} · {{ $baris['mulai']->isoFormat('D MMM Y') }}–{{ $baris['selesai']->isoFormat('D MMM Y') }} ({{ $baris['span'] }} hari){{ $baris['kritis'] ? ' · Jalur kritis' : '' }}">
+                                        @if ($progresBar > 0 && $progresBar < 100)
+                                            <span class="pointer-events-none absolute inset-y-0 left-0 bg-black/20" style="width: {{ $progresBar }}%;"></span>
+                                        @endif
                                         @if ($lebarBar >= 56)
-                                            <span class="truncate">{{ $baris['span'] }}h</span>
+                                            <span class="relative truncate">{{ $baris['span'] }}h{{ $progresBar > 0 ? ' · '.$progresBar.'%' : '' }}</span>
                                         @endif
                                     </a>
                                 @endif

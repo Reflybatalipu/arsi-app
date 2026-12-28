@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\Priority;
+use App\Enums\StatusTugasProyek;
 use App\Models\Proyek;
 use App\Models\TugasProyek;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -41,6 +42,8 @@ class StoreTugasProyekRequest extends FormRequest
             'mulai' => ['nullable', 'date'],
             'durasi' => ['required', 'integer', 'min:1', 'max:365'],
             'prioritas' => ['required', Rule::enum(Priority::class)],
+            'status' => ['nullable', Rule::enum(StatusTugasProyek::class)],
+            'progres' => ['nullable', 'integer', 'between:0,100'],
             'warna' => ['required', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
             'anggota' => ['nullable', 'array'],
             'anggota.*' => [

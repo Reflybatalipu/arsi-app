@@ -80,7 +80,7 @@
                                     @endif
                                 </text>
                                 <text x="{{ $node['x'] + 16 }}" y="{{ $node['y'] + 56 }}" class="fill-ink-4 text-[10px]">
-                                    {{ $node['durasi'] }} hari kerja{{ $node['ringkasan'] ? ' · ringkasan' : '' }}
+                                    {{ $node['durasi'] }} hari · {{ $node['progres'] ?? 0 }}%{{ $node['ringkasan'] ? ' · ringkasan' : '' }}
                                 </text>
                                 @if ($node['kritis'])
                                     <text x="{{ $node['x'] + 190 }}" y="{{ $node['y'] + 22 }}" text-anchor="end" class="fill-red-500 text-[10px] font-bold">

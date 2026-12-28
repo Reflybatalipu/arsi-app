@@ -16,7 +16,7 @@ class StoreProyekRequest extends FormRequest
         $proyek = $this->route('proyek');
 
         if ($proyek instanceof Proyek) {
-            return $this->user()?->can('update', $proyek) ?? false;
+            return $this->user()?->can('kelolaProyek', $proyek) ?? false;
         }
 
         return $this->user() !== null;
@@ -32,6 +32,7 @@ class StoreProyekRequest extends FormRequest
         return [
             'nama' => ['required', 'string', 'max:255'],
             'organisasi' => ['nullable', 'string', 'max:255'],
+            'kelas' => ['nullable', 'string', 'max:100'],
             'deskripsi' => ['nullable', 'string'],
             'tanggal_mulai' => ['required', 'date'],
             'tanggal_selesai' => ['nullable', 'date', 'after_or_equal:tanggal_mulai'],

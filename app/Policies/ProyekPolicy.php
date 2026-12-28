@@ -16,11 +16,11 @@ class ProyekPolicy
     }
 
     /**
-     * Semua pengguna login dapat melihat detail proyek.
+     * Pengguna login dapat melihat detail proyek sesuai lingkup kelas/kolaborasi.
      */
     public function view(User $user, Proyek $proyek): bool
     {
-        return true;
+        return $proyek->bisaDilihatOleh($user);
     }
 
     /**
@@ -32,9 +32,17 @@ class ProyekPolicy
     }
 
     /**
-     * Hanya pemilik proyek yang boleh mengubah jadwal dan isinya.
+     * Pemilik proyek dan anggota kolaborator terdaftar dapat mengelola jadwal & tugas.
      */
     public function update(User $user, Proyek $proyek): bool
+    {
+        return $user->id === $proyek->user_id || $proyek->adalahAnggota($user);
+    }
+
+    /**
+     * Hanya pemilik proyek yang boleh mengubah identitas proyek dan susunan anggota tim.
+     */
+    public function kelolaProyek(User $user, Proyek $proyek): bool
     {
         return $user->id === $proyek->user_id;
     }
@@ -44,6 +52,6 @@ class ProyekPolicy
      */
     public function delete(User $user, Proyek $proyek): bool
     {
-        return $this->update($user, $proyek);
+        return $user->id === $proyek->user_id;
     }
 }

@@ -5,6 +5,9 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreAnggotaProyekRequest;
 use App\Models\AnggotaProyek;
 use App\Models\Proyek;
+use App\Models\User;
+use App\Services\AnalisisSumberDaya;
+use App\Services\PenjadwalProyek;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -13,16 +16,22 @@ class AnggotaProyekController extends Controller
     /**
      * Daftar anggota tim proyek.
      */
-    public function index(Proyek $proyek): View
+    public function index(Proyek $proyek, PenjadwalProyek $penjadwal, AnalisisSumberDaya $analisisSumberDaya): View
     {
         $this->authorize('view', $proyek);
 
+        $hasil = $penjadwal->hitung($proyek);
+        $analisis = $analisisSumberDaya->analisis($proyek, $hasil);
+
         $anggota = $proyek->anggota()
+            ->with('user:id,name,email,kelas')
             ->withCount(['tugas', 'cuti'])
             ->orderBy('nama')
             ->get();
 
-        return view('proyek.anggota.index', compact('proyek', 'anggota'));
+        $rekapAnggota = collect($analisis['anggota'])->keyBy(fn (array $baris) => $baris['anggota']->id);
+
+        return view('proyek.anggota.index', compact('proyek', 'anggota', 'analisis', 'rekapAnggota'));
     }
 
     /**
@@ -30,9 +39,11 @@ class AnggotaProyekController extends Controller
      */
     public function create(Proyek $proyek): View
     {
-        $this->authorize('update', $proyek);
+        $this->authorize('kelolaProyek', $proyek);
 
-        return view('proyek.anggota.create', compact('proyek'));
+        $daftarPengguna = $this->opsiPengguna($proyek);
+
+        return view('proyek.anggota.create', compact('proyek', 'daftarPengguna'));
     }
 
     /**
@@ -50,17 +61,20 @@ class AnggotaProyekController extends Controller
     /**
      * Detail anggota: data diri, cuti pribadi, dan tugas yang ditugaskan.
      */
-    public function show(Proyek $proyek, AnggotaProyek $anggota): View
+    public function show(Proyek $proyek, AnggotaProyek $anggota, PenjadwalProyek $penjadwal): View
     {
         $this->authorize('view', $proyek);
         $this->pastikanMilik($proyek, $anggota);
 
+        $hasil = $penjadwal->hitung($proyek);
+
         $anggota->load([
+            'user:id,name,email,kelas',
             'cuti' => fn ($query) => $query->orderBy('tanggal_mulai'),
             'tugas',
         ]);
 
-        return view('proyek.anggota.show', compact('proyek', 'anggota'));
+        return view('proyek.anggota.show', compact('proyek', 'anggota', 'hasil'));
     }
 
     /**
@@ -68,10 +82,12 @@ class AnggotaProyekController extends Controller
      */
     public function edit(Proyek $proyek, AnggotaProyek $anggota): View
     {
-        $this->authorize('update', $proyek);
+        $this->authorize('kelolaProyek', $proyek);
         $this->pastikanMilik($proyek, $anggota);
 
-        return view('proyek.anggota.edit', compact('proyek', 'anggota'));
+        $daftarPengguna = $this->opsiPengguna($proyek, $anggota->user_id);
+
+        return view('proyek.anggota.edit', compact('proyek', 'anggota', 'daftarPengguna'));
     }
 
     /**
@@ -79,7 +95,7 @@ class AnggotaProyekController extends Controller
      */
     public function update(StoreAnggotaProyekRequest $request, Proyek $proyek, AnggotaProyek $anggota): RedirectResponse
     {
-        $this->authorize('update', $proyek);
+        $this->authorize('kelolaProyek', $proyek);
         $this->pastikanMilik($proyek, $anggota);
 
         $anggota->update($request->validated());
@@ -94,7 +110,7 @@ class AnggotaProyekController extends Controller
      */
     public function destroy(Proyek $proyek, AnggotaProyek $anggota): RedirectResponse
     {
-        $this->authorize('update', $proyek);
+        $this->authorize('kelolaProyek', $proyek);
         $this->pastikanMilik($proyek, $anggota);
 
         $anggota->delete();
@@ -102,6 +118,19 @@ class AnggotaProyekController extends Controller
         return redirect()
             ->route('proyek.anggota.index', $proyek)
             ->with('success', 'Anggota tim berhasil dihapus.');
+    }
+
+    private function opsiPengguna(Proyek $proyek, ?int $kecualiUserId = null)
+    {
+        $terpakai = $proyek->anggota()
+            ->whereNotNull('user_id')
+            ->when($kecualiUserId, fn ($query) => $query->where('user_id', '!=', $kecualiUserId))
+            ->pluck('user_id');
+
+        return User::query()
+            ->whereNotIn('id', $terpakai)
+            ->orderBy('name')
+            ->get(['id', 'name', 'email', 'kelas']);
     }
 
     private function pastikanMilik(Proyek $proyek, AnggotaProyek $anggota): void

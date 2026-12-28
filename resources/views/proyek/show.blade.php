@@ -14,6 +14,8 @@
             <p class="text-sm text-ink-3">
                 <x-fa name="building" class="mr-1" />{{ $proyek->organisasi ?: 'Tanpa organisasi' }}
                 <span class="mx-1">·</span>
+                <x-fa name="users-rectangle" class="mr-1" />{{ $proyek->kelas ? 'Kelas '.$proyek->kelas : 'Lintas Kelas' }}
+                <span class="mx-1">·</span>
                 <x-fa name="user" class="mr-1" />{{ $proyek->user->name }}
                 <span class="mx-1">·</span>
                 <x-fa name="calendar-day" class="mr-1" />{{ $proyek->tanggal_mulai->isoFormat('D MMM Y') }}
@@ -26,10 +28,12 @@
             <a href="{{ route('proyek.gantt', $proyek) }}" class="btn btn-secondary btn-sm">
                 <x-fa name="chart-gantt" /> Gantt
             </a>
-            @can('update', $proyek)
+            @can('kelolaProyek', $proyek)
                 <a href="{{ route('proyek.edit', $proyek) }}" class="btn btn-secondary">
                     <x-fa name="pen" /> Ubah
                 </a>
+            @endcan
+            @can('delete', $proyek)
                 <form method="POST" action="{{ route('proyek.destroy', $proyek) }}"
                       onsubmit="return confirm('Hapus proyek ini beserta seluruh isinya?')">
                     @csrf
@@ -55,12 +59,29 @@
     @endif
 
     {{-- Statistik proyek --}}
-    <div class="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <div class="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
         <x-stat-card label="Durasi Proyek" :value="($hasil['durasi_hari_kerja'] ?: 0).' hari kerja'" tone="blue" icon="clock" />
         <x-stat-card label="Selesai (otomatis)" :value="$hasil['siklik'] ? '-' : $hasil['selesai']->isoFormat('D MMM Y')" tone="green" icon="flag-checkered" />
-        <x-stat-card label="Tugas Proyek" :value="$daftarTugas->count()" tone="indigo" icon="list-check" />
+        <x-stat-card label="Progres Proyek" :value="($hasil['progres'] ?? 0).'%'" tone="blue" icon="bars-progress" />
+        <x-stat-card label="Tugas Proyek" :value="($hasil['tugas_selesai'] ?? 0).'/'.$daftarTugas->count()" tone="indigo" icon="list-check" />
+        <x-stat-card label="Estimasi Biaya" :value="'Rp '.number_format((float) ($analisis['total_biaya'] ?? 0), 0, ',', '.')" tone="violet" icon="money-bill-wave" />
         <x-stat-card label="Bentrok Tim" :value="$analisis['jumlah_bentrok']" :tone="$analisis['jumlah_bentrok'] > 0 ? 'red' : 'gray'" icon="triangle-exclamation" />
     </div>
+
+    <section class="card mb-6 p-4">
+        <div class="mb-1.5 flex items-center justify-between text-xs">
+            <span class="font-semibold uppercase tracking-wide text-ink-3">
+                <x-fa name="bars-progress" class="mr-1 text-accent" />Progres Penyelesaian Proyek
+            </span>
+            <span class="font-semibold text-ink">
+                {{ $hasil['progres'] ?? 0 }}% · {{ $hasil['tugas_selesai'] ?? 0 }} dari {{ $hasil['tugas_daun'] ?? 0 }} tugas kerja selesai
+            </span>
+        </div>
+        <div class="h-2.5 w-full overflow-hidden rounded-full bg-surface-2">
+            <div class="h-full rounded-full transition-all {{ ($hasil['progres'] ?? 0) >= 100 ? 'bg-emerald-600' : 'bg-accent' }}"
+                 style="width: {{ $hasil['progres'] ?? 0 }}%;"></div>
+        </div>
+    </section>
 
     @if ($proyek->deskripsi)
         <section class="card mb-6 p-4 sm:p-5">
@@ -126,17 +147,22 @@
             @if ($daftarAnggota->isEmpty())
                 <p class="text-sm text-ink-3">
                     <x-fa name="user-plus" class="mr-1 text-ink-4" />Belum ada anggota tim.
-                    @can('update', $proyek)
+                    @can('kelolaProyek', $proyek)
                         <a href="{{ route('proyek.anggota.create', $proyek) }}" class="font-medium text-accent hover:underline">Tambah anggota</a>
                     @endcan
                 </p>
             @else
+                <p class="mb-2 text-xs text-ink-3">
+                    <x-fa name="money-bill-wave" class="mr-1 text-ink-4" />Estimasi anggaran sumber daya:
+                    <span class="font-semibold text-ink">Rp {{ number_format((float) ($analisis['total_biaya'] ?? 0), 0, ',', '.') }}</span>
+                    ({{ $analisis['total_hari_orang'] ?? 0 }} hari-orang)
+                </p>
                 <ul class="mb-3 flex flex-wrap gap-2">
                     @foreach ($daftarAnggota as $anggota)
                         <li>
                             <a href="{{ route('proyek.anggota.show', [$proyek, $anggota]) }}"
                                class="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface-2 px-2 py-1 text-xs text-ink-2 hover:bg-hover">
-                                <x-fa name="user" class="text-ink-4" />{{ $anggota->nama }}
+                                <x-fa name="{{ $anggota->user_id ? 'user-check' : 'user' }}" class="{{ $anggota->user_id ? 'text-accent' : 'text-ink-4' }}" />{{ $anggota->nama }}
                                 @if ($anggota->peran)
                                     <span class="text-ink-4">· {{ $anggota->peran }}</span>
                                 @endif

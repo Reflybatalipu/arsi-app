@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\StatusTugasProyek;
 use App\Enums\TipeKetergantungan;
 use App\Models\Proyek;
 use App\Models\TugasProyek;
@@ -25,7 +26,10 @@ class PenjadwalProyek
      *     mulai: Carbon,
      *     selesai: Carbon,
      *     durasi_hari_kerja: int,
-     *     tugas: array<int, array{mulai: Carbon, selesai: Carbon, mulai_idx: int, selesai_idx: int, durasi: int, float: int, kritis: bool, wbs: string, level: int, ringkasan: bool}>,
+     *     progres: int,
+     *     tugas_selesai: int,
+     *     tugas_daun: int,
+     *     tugas: array<int, array{mulai: Carbon, selesai: Carbon, mulai_idx: int, selesai_idx: int, durasi: int, float: int, kritis: bool, wbs: string, level: int, ringkasan: bool, progres: int, status: StatusTugasProyek}>,
      *     urutan: array<int, array{id: int, wbs: string, level: int}>,
      *     hari: array<int, array{tanggal: Carbon, kerja: bool, libur: ?string}>
      * }
@@ -288,6 +292,76 @@ class PenjadwalProyek
 
         [$urutan, $petaWbs, $petaLevel] = $this->susunUrutan($idTugas, $anak, $indukEfektif, $es);
 
+        $progresMap = [];
+        $statusMap = [];
+
+        $hitungProgres = function (int $id) use (&$hitungProgres, &$progresMap, &$statusMap, $anak, $daftarTugas, $es, $ef): void {
+            if (isset($progresMap[$id])) {
+                return;
+            }
+
+            if ($anak[$id] === []) {
+                $model = $daftarTugas[$id];
+                $status = $model->status instanceof StatusTugasProyek
+                    ? $model->status
+                    : (StatusTugasProyek::tryFrom((string) $model->status) ?? StatusTugasProyek::BelumMulai);
+
+                $progresMap[$id] = $status === StatusTugasProyek::Selesai
+                    ? 100
+                    : max(0, min(100, (int) $model->progres));
+                $statusMap[$id] = $progresMap[$id] >= 100 ? StatusTugasProyek::Selesai : $status;
+
+                return;
+            }
+
+            $bobot = 0;
+            $totalDurasiAnak = 0;
+            $semuaSelesai = true;
+            $semuaBelum = true;
+
+            foreach ($anak[$id] as $anakId) {
+                $hitungProgres($anakId);
+                $durasiAnak = max(1, $ef[$anakId] - $es[$anakId] + 1);
+                $bobot += $progresMap[$anakId] * $durasiAnak;
+                $totalDurasiAnak += $durasiAnak;
+
+                if ($statusMap[$anakId] !== StatusTugasProyek::Selesai) {
+                    $semuaSelesai = false;
+                }
+
+                if ($statusMap[$anakId] !== StatusTugasProyek::BelumMulai || $progresMap[$anakId] > 0) {
+                    $semuaBelum = false;
+                }
+            }
+
+            $progresMap[$id] = $totalDurasiAnak > 0 ? (int) round($bobot / $totalDurasiAnak) : 0;
+            $statusMap[$id] = $semuaSelesai
+                ? StatusTugasProyek::Selesai
+                : ($semuaBelum ? StatusTugasProyek::BelumMulai : StatusTugasProyek::Dikerjakan);
+        };
+
+        $bobotProyek = 0;
+        $durasiDaunTotal = 0;
+        $tugasDaunSelesai = 0;
+        $tugasDaunTotal = 0;
+
+        foreach ($idTugas as $id) {
+            $hitungProgres($id);
+
+            if ($anak[$id] === []) {
+                $durasiDaun = max(1, $ef[$id] - $es[$id] + 1);
+                $bobotProyek += $progresMap[$id] * $durasiDaun;
+                $durasiDaunTotal += $durasiDaun;
+                $tugasDaunTotal++;
+
+                if ($statusMap[$id] === StatusTugasProyek::Selesai) {
+                    $tugasDaunSelesai++;
+                }
+            }
+        }
+
+        $progresProyek = $durasiDaunTotal > 0 ? (int) round($bobotProyek / $durasiDaunTotal) : 0;
+
         $tugasHasil = [];
 
         foreach ($idTugas as $id) {
@@ -302,6 +376,8 @@ class PenjadwalProyek
                 'wbs' => $petaWbs[$id],
                 'level' => $petaLevel[$id],
                 'ringkasan' => $anak[$id] !== [],
+                'progres' => $progresMap[$id],
+                'status' => $statusMap[$id],
             ];
         }
 
@@ -313,6 +389,9 @@ class PenjadwalProyek
             'mulai' => $mulaiProyek,
             'selesai' => $selesaiProyek,
             'durasi_hari_kerja' => $durasiProyek,
+            'progres' => $progresProyek,
+            'tugas_selesai' => $tugasDaunSelesai,
+            'tugas_daun' => $tugasDaunTotal,
             'tugas' => $tugasHasil,
             'urutan' => $urutan,
             'hari' => $this->susunHari($proyek, $kalender, $selesaiProyek),
@@ -481,6 +560,9 @@ class PenjadwalProyek
             'mulai' => $mulai,
             'selesai' => $mulai,
             'durasi_hari_kerja' => 0,
+            'progres' => 0,
+            'tugas_selesai' => 0,
+            'tugas_daun' => 0,
             'tugas' => [],
             'urutan' => [],
             'hari' => $this->susunHari($proyek, $kalender, $mulai),
@@ -516,6 +598,8 @@ class PenjadwalProyek
                 'wbs' => $wbs,
                 'level' => 0,
                 'ringkasan' => false,
+                'progres' => (int) $tugas->progres,
+                'status' => $tugas->status instanceof StatusTugasProyek ? $tugas->status : StatusTugasProyek::BelumMulai,
             ];
         }
 
@@ -524,6 +608,9 @@ class PenjadwalProyek
             'mulai' => $mulai,
             'selesai' => $mulai,
             'durasi_hari_kerja' => 0,
+            'progres' => 0,
+            'tugas_selesai' => 0,
+            'tugas_daun' => 0,
             'tugas' => $tugasHasil,
             'urutan' => $urutan,
             'hari' => $this->susunHari($proyek, $kalender, $mulai),

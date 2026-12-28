@@ -242,3 +242,29 @@ test('mengubah durasi tugas menggeser jadwal penerus dan tanggal selesai proyek'
         ->and($hasil['tugas'][$b->id]['selesai']->toDateString())->toBe('2026-01-12')
         ->and($proyek->fresh()->tanggal_selesai->toDateString())->toBe('2026-01-12');
 });
+
+test('progres dan status tugas induk serta proyek dihitung berbobot dari durasi sub-tugas', function () {
+    $proyek = proyekJadwal();
+    $induk = tugasJadwal($proyek, 'Pengembangan', 1);
+    $anak1 = tugasJadwal($proyek, 'Backend', 2, [
+        'induk_id' => $induk->id,
+        'status' => 'selesai',
+        'progres' => 100,
+    ]);
+    $anak2 = tugasJadwal($proyek, 'Frontend', 2, [
+        'induk_id' => $induk->id,
+        'status' => 'dikerjakan',
+        'progres' => 50,
+    ]);
+
+    $hasil = jadwal($proyek);
+
+    // (100*2 + 50*2) / 4 = 75%.
+    expect($hasil['tugas'][$anak1->id]['progres'])->toBe(100)
+        ->and($hasil['tugas'][$anak2->id]['progres'])->toBe(50)
+        ->and($hasil['tugas'][$induk->id]['progres'])->toBe(75)
+        ->and($hasil['tugas'][$induk->id]['status']->value)->toBe('dikerjakan')
+        ->and($hasil['progres'])->toBe(75)
+        ->and($hasil['tugas_selesai'])->toBe(1)
+        ->and($hasil['tugas_daun'])->toBe(2);
+});

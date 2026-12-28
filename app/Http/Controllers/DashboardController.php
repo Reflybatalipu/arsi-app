@@ -23,6 +23,7 @@ class DashboardController extends Controller
         $tugasSelesaiIds = $user->tugasSelesai()->pluck('tugas_id');
 
         $tugasItems = Tugas::query()
+            ->untukPengguna($user)
             ->with('user:id,name')
             ->get()
             ->map(fn (Tugas $tugas) => new ActivityItem(

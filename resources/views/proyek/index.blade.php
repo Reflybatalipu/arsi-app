@@ -3,17 +3,31 @@
 @section('title', 'Proyek')
 
 @section('content')
-    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
             <h1 class="flex items-center gap-2 text-xl font-semibold">
                 <x-fa name="diagram-project" class="text-accent" />Proyek
             </h1>
-            <p class="text-sm text-ink-3">Kelola proyek dengan jadwal kerja, Gantt, ketergantungan, dan tim.</p>
+            <p class="text-sm text-ink-3">Kelola proyek dengan jadwal kerja, Gantt, ketergantungan, anggaran, dan tim.</p>
         </div>
 
         <a href="{{ route('proyek.create') }}" class="btn btn-primary">
             <x-fa name="plus" /> Proyek Baru
         </a>
+    </div>
+
+    <div class="mb-6 flex flex-wrap gap-2 text-sm">
+        <a href="{{ route('proyek.index') }}" class="chip {{ request('lingkup') === null ? 'chip-aktif' : '' }}">
+            <x-fa name="layer-group" /> Semua Akses
+        </a>
+        <a href="{{ route('proyek.index', ['lingkup' => 'saya']) }}" class="chip {{ request('lingkup') === 'saya' ? 'chip-aktif' : '' }}">
+            <x-fa name="user-check" /> Proyek Saya &amp; Tim
+        </a>
+        @if (auth()->user()->kelas)
+            <a href="{{ route('proyek.index', ['lingkup' => 'kelas']) }}" class="chip {{ request('lingkup') === 'kelas' ? 'chip-aktif' : '' }}">
+                <x-fa name="users-rectangle" /> Kelas {{ auth()->user()->kelas }}
+            </a>
+        @endif
     </div>
 
     @if ($proyek->isEmpty())
@@ -38,11 +52,17 @@
                             <span class="shrink-0 rounded-md bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent">
                                 <x-fa name="user-pen" class="mr-1" />Milikmu
                             </span>
+                        @elseif (! empty($item->sebagai_kolaborator))
+                            <span class="shrink-0 rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300">
+                                <x-fa name="user-check" class="mr-1" />Kolaborator
+                            </span>
                         @endif
                     </div>
 
                     <p class="mb-1 text-xs text-ink-3">
                         <x-fa name="building" class="mr-1" />{{ $item->organisasi ?: 'Tanpa organisasi' }}
+                        <span class="mx-1">·</span>
+                        <x-fa name="users-rectangle" class="mr-1" />{{ $item->kelas ? 'Kelas '.$item->kelas : 'Lintas Kelas' }}
                     </p>
 
                     @if ($item->deskripsi)
@@ -79,10 +99,12 @@
                         <a href="{{ route('proyek.show', $item) }}" class="btn btn-primary btn-sm">
                             <x-fa name="arrow-right-to-bracket" /> Buka
                         </a>
-                        @if (auth()->id() === $item->user_id)
+                        @can('kelolaProyek', $item)
                             <a href="{{ route('proyek.edit', $item) }}" class="btn btn-secondary btn-sm">
                                 <x-fa name="pen" /> Ubah
                             </a>
+                        @endcan
+                        @can('delete', $item)
                             <form method="POST" action="{{ route('proyek.destroy', $item) }}"
                                   onsubmit="return confirm('Hapus proyek ini beserta seluruh tugas dan anggotanya?')">
                                 @csrf
@@ -91,7 +113,7 @@
                                     <x-fa name="trash" /> Hapus
                                 </button>
                             </form>
-                        @endif
+                        @endcan
                     </div>
                 </div>
             @endforeach

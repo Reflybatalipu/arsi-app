@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\Priority;
+use App\Enums\StatusTugasProyek;
 use App\Models\Proyek;
 use App\Models\TugasProyek;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -29,6 +30,8 @@ class TugasProyekFactory extends Factory
             'mulai' => null,
             'durasi' => fake()->numberBetween(1, 5),
             'prioritas' => Priority::Medium,
+            'status' => StatusTugasProyek::BelumMulai,
+            'progres' => 0,
             'warna' => TugasProyek::WARNA_BAWAAN,
         ];
     }

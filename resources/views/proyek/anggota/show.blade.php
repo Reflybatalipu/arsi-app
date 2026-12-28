@@ -14,7 +14,7 @@
             <p class="text-sm text-ink-3">{{ $anggota->peran ?: 'Anggota tim' }}</p>
         </div>
 
-        @can('update', $proyek)
+        @can('kelolaProyek', $proyek)
             <div class="flex gap-2">
                 <a href="{{ route('proyek.anggota.edit', [$proyek, $anggota]) }}" class="btn btn-secondary btn-sm">
                     <x-fa name="pen" /> Ubah
@@ -42,6 +42,18 @@
                     <div class="flex gap-3">
                         <dt class="dt-label"><x-fa name="user-tie" class="text-ink-4" />Peran</dt>
                         <dd>{{ $anggota->peran ?: '-' }}</dd>
+                    </div>
+                    <div class="flex gap-3">
+                        <dt class="dt-label"><x-fa name="user-check" class="text-ink-4" />Akun Kolaborator</dt>
+                        <dd>
+                            @if ($anggota->user)
+                                <span class="inline-flex items-center gap-1 rounded-md bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
+                                    {{ $anggota->user->name }}
+                                </span>
+                            @else
+                                <span class="text-ink-4">Eksternal (tidak terhubung)</span>
+                            @endif
+                        </dd>
                     </div>
                     <div class="flex gap-3">
                         <dt class="dt-label"><x-fa name="envelope" class="text-ink-4" />Email</dt>
@@ -142,8 +154,19 @@
                     <x-fa name="inbox" class="mr-1 text-ink-4" />Belum ada tugas yang dialokasikan ke anggota ini.
                 </p>
             @else
+                @php
+                    $tarifAnggota = (float) ($anggota->biaya_harian ?? 0);
+                    $totalHariTugas = 0;
+                    $totalBiayaTugas = 0.0;
+                @endphp
                 <ul class="space-y-2">
                     @foreach ($anggota->tugas as $tugas)
+                        @php
+                            $durasiTerhitung = (int) ($hasil['tugas'][$tugas->id]['durasi'] ?? $tugas->durasi);
+                            $biayaBaris = round($tarifAnggota * $durasiTerhitung, 2);
+                            $totalHariTugas += $durasiTerhitung;
+                            $totalBiayaTugas += $biayaBaris;
+                        @endphp
                         <li class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface-2/60 px-3 py-2 text-sm">
                             <a href="{{ route('proyek.tugas.show', [$proyek, $tugas]) }}"
                                class="flex min-w-0 items-center gap-2 font-medium hover:text-accent">
@@ -154,11 +177,21 @@
                                 @if ($tugas->pivot->peran)
                                     <span class="rounded-md bg-accent-soft px-2 py-0.5 text-accent">{{ $tugas->pivot->peran }}</span>
                                 @endif
-                                <span><x-fa name="hourglass-half" class="mr-1" />{{ $tugas->durasi }} hari kerja</span>
+                                <span><x-fa name="hourglass-half" class="mr-1" />{{ $durasiTerhitung }} hari kerja</span>
+                                @if ($biayaBaris > 0)
+                                    <span class="font-medium text-ink-2">· Rp {{ number_format($biayaBaris, 0, ',', '.') }}</span>
+                                @endif
                             </span>
                         </li>
                     @endforeach
                 </ul>
+
+                <div class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface-2 px-3 py-2 text-xs">
+                    <span class="text-ink-3">Total alokasi beban kerja anggota: <strong>{{ $totalHariTugas }} hari kerja</strong></span>
+                    @if ($totalBiayaTugas > 0)
+                        <span class="font-semibold text-ink">Subtotal biaya: Rp {{ number_format($totalBiayaTugas, 0, ',', '.') }}</span>
+                    @endif
+                </div>
             @endif
         </section>
     </div>

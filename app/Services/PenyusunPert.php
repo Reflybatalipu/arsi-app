@@ -133,6 +133,8 @@ class PenyusunPert
                 'durasi' => $jadwal['durasi'] ?? (int) $model->durasi,
                 'kritis' => $jadwal['kritis'] ?? false,
                 'ringkasan' => $jadwal['ringkasan'] ?? false,
+                'progres' => $jadwal['progres'] ?? (int) $model->progres,
+                'status' => $jadwal['status'] ?? $model->status,
                 'warna' => $model->warna,
                 'x' => $posisi[$id]['x'],
                 'y' => $posisi[$id]['y'],

@@ -29,16 +29,37 @@
                             <x-fa name="folder-open" class="shrink-0 text-accent" />
                             <span class="truncate">{{ $proyek->nama }}</span>
                         </a>
-                        @if ($ringkasan['siklik'])
-                            <span class="inline-flex shrink-0 items-center gap-1 rounded-md bg-red-500/10 px-2 py-0.5 text-[10px] font-medium text-red-600 dark:text-red-300">
-                                <x-fa name="triangle-exclamation" /> Siklus
-                            </span>
-                        @endif
+                        <div class="flex shrink-0 items-center gap-1">
+                            @if (! empty($ringkasan['kolaborator']))
+                                <span class="rounded-md bg-accent-soft px-2 py-0.5 text-[10px] font-medium text-accent">
+                                    Kolaborator
+                                </span>
+                            @endif
+                            @if ($ringkasan['siklik'])
+                                <span class="inline-flex items-center gap-1 rounded-md bg-red-500/10 px-2 py-0.5 text-[10px] font-medium text-red-600 dark:text-red-300">
+                                    <x-fa name="triangle-exclamation" /> Siklus
+                                </span>
+                            @endif
+                        </div>
                     </div>
 
                     <p class="mb-3 text-xs text-ink-3">
                         <x-fa name="building" class="mr-1" />{{ $proyek->organisasi ?: 'Tanpa organisasi' }}
+                        @if ($proyek->kelas)
+                            <span class="mx-1">·</span><x-fa name="users-rectangle" class="mr-1" />{{ $proyek->kelas }}
+                        @endif
                     </p>
+
+                    <div class="mb-3">
+                        <div class="mb-1 flex items-center justify-between text-[11px] text-ink-3">
+                            <span>Progres</span>
+                            <span class="font-semibold text-ink-2">{{ $ringkasan['progres'] ?? 0 }}%</span>
+                        </div>
+                        <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
+                            <div class="h-full rounded-full {{ ($ringkasan['progres'] ?? 0) >= 100 ? 'bg-emerald-600' : 'bg-accent' }}"
+                                 style="width: {{ $ringkasan['progres'] ?? 0 }}%;"></div>
+                        </div>
+                    </div>
 
                     <dl class="mb-3 grid grid-cols-2 gap-2 text-[11px] text-ink-2">
                         <div class="rounded-md bg-surface-2 px-2 py-1.5">

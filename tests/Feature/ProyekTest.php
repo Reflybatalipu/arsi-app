@@ -446,3 +446,170 @@ test('resource chart mendeteksi bentrok dua tugas pada anggota yang sama dan ben
         ->assertOk()
         ->assertSee('bentrok');
 });
+
+test('status dan progres tugas proyek dapat diperbarui serta menolak perubahan langsung pada tugas induk', function () {
+    $pemilik = User::factory()->roleMahasiswa()->create();
+    $proyek = proyekUji($pemilik);
+    $induk = TugasProyek::factory()->create(['proyek_id' => $proyek->id, 'nama' => 'Fase 1', 'durasi' => 1]);
+    $anak = TugasProyek::factory()->create([
+        'proyek_id' => $proyek->id,
+        'induk_id' => $induk->id,
+        'nama' => 'Implementasi API',
+        'durasi' => 3,
+    ]);
+
+    $this->actingAs($pemilik)
+        ->patch(route('proyek.tugas.progres', [$proyek, $anak]), [
+            'progres' => 60,
+        ])
+        ->assertRedirect();
+
+    expect($anak->fresh()->progres)->toBe(60)
+        ->and($anak->fresh()->status->value)->toBe('dikerjakan');
+
+    $this->actingAs($pemilik)
+        ->patch(route('proyek.tugas.progres', [$proyek, $anak]), [
+            'status' => 'selesai',
+        ])
+        ->assertRedirect();
+
+    expect($anak->fresh()->progres)->toBe(100)
+        ->and($anak->fresh()->status->value)->toBe('selesai');
+
+    $this->actingAs($pemilik)
+        ->from(route('proyek.tugas.show', [$proyek, $induk]))
+        ->patch(route('proyek.tugas.progres', [$proyek, $induk]), [
+            'progres' => 20,
+        ])
+        ->assertSessionHasErrors('progres');
+});
+
+test('anggota proyek yang dihubungkan ke akun User dapat berkolaborasi pada tugas namun tidak dapat menghapus proyek', function () {
+    $pemilik = User::factory()->roleMahasiswa()->create(['kelas' => 'TI-3A']);
+    $kolaborator = User::factory()->roleMahasiswa()->create([
+        'name' => 'Dina Kolaborator',
+        'email' => 'dina@example.com',
+        'kelas' => 'TI-3B',
+    ]);
+    $proyek = proyekUji($pemilik, ['nama' => 'Proyek Lintas Tim', 'kelas' => 'TI-3A']);
+
+    // Pemilik menghubungkan akun kolaborator tanpa menulis ulang nama/email.
+    $this->actingAs($pemilik)
+        ->post(route('proyek.anggota.store', $proyek), [
+            'user_id' => $kolaborator->id,
+            'peran' => 'Backend Engineer',
+            'biaya_harian' => 200000,
+        ])
+        ->assertRedirect();
+
+    $anggota = AnggotaProyek::firstWhere('user_id', $kolaborator->id);
+    expect($anggota)->not->toBeNull()
+        ->and($anggota->nama)->toBe('Dina Kolaborator')
+        ->and($anggota->email)->toBe('dina@example.com');
+
+    // Akun yang sama tidak boleh ditambahkan dua kali ke proyek yang sama.
+    $this->actingAs($pemilik)
+        ->from(route('proyek.anggota.create', $proyek))
+        ->post(route('proyek.anggota.store', $proyek), [
+            'user_id' => $kolaborator->id,
+            'nama' => 'Duplikat',
+        ])
+        ->assertSessionHasErrors('user_id');
+
+    // Kolaborator dapat menambah tugas dan memperbarui progresnya, serta melihat proyek di berandanya.
+    $this->actingAs($kolaborator)
+        ->post(route('proyek.tugas.store', $proyek), [
+            'nama' => 'Integrasi Pembayaran',
+            'durasi' => 2,
+            'prioritas' => 'tinggi',
+            'progres' => 40,
+            'warna' => '#0067c0',
+        ])
+        ->assertRedirect(route('proyek.tugas.index', $proyek));
+
+    $tugas = TugasProyek::firstWhere('nama', 'Integrasi Pembayaran');
+    expect($tugas->progres)->toBe(40)
+        ->and($tugas->status->value)->toBe('dikerjakan');
+
+    $this->actingAs($kolaborator)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('Proyek Lintas Tim')
+        ->assertSee('Integrasi Pembayaran')
+        ->assertSee('Kolaborator');
+
+    // Kolaborator tidak boleh menghapus proyek atau mengelola anggota tim.
+    $this->actingAs($kolaborator)
+        ->delete(route('proyek.destroy', $proyek))
+        ->assertForbidden();
+
+    $this->actingAs($kolaborator)
+        ->delete(route('proyek.anggota.destroy', [$proyek, $anggota]))
+        ->assertForbidden();
+});
+
+test('estimasi biaya tugas, anggota, dan total anggaran proyek dihitung dari tarif harian dikali durasi kerja', function () {
+    $pemilik = User::factory()->roleMahasiswa()->create();
+    $proyek = proyekUji($pemilik);
+
+    $ali = AnggotaProyek::factory()->create([
+        'proyek_id' => $proyek->id,
+        'nama' => 'Ali',
+        'biaya_harian' => 200000,
+    ]);
+    $siti = AnggotaProyek::factory()->create([
+        'proyek_id' => $proyek->id,
+        'nama' => 'Siti',
+        'biaya_harian' => 150000,
+    ]);
+
+    $t1 = TugasProyek::factory()->create(['proyek_id' => $proyek->id, 'nama' => 'Desain DB', 'durasi' => 3]);
+    $t2 = TugasProyek::factory()->create(['proyek_id' => $proyek->id, 'nama' => 'Uji Coba', 'durasi' => 2]);
+
+    $t1->anggota()->attach([$ali->id, $siti->id]); // (200k + 150k) * 3 = 1.050.000
+    $t2->anggota()->attach([$siti->id]);           // 150k * 2 = 300.000 -> total 1.350.000
+
+    $this->actingAs($pemilik)
+        ->get(route('proyek.show', $proyek))
+        ->assertOk()
+        ->assertSee('Rp 1.350.000');
+
+    $this->actingAs($pemilik)
+        ->get(route('proyek.tugas.index', $proyek))
+        ->assertOk()
+        ->assertSee('Rp 1.050.000')
+        ->assertSee('Rp 300.000');
+
+    $this->actingAs($pemilik)
+        ->get(route('proyek.sumber-daya', $proyek))
+        ->assertOk()
+        ->assertSee('Rp 1.350.000')
+        ->assertSee('Rp 750.000')
+        ->assertSee('Rp 600.000');
+});
+
+test('proyek berlingkup kelas hanya dapat dilihat oleh mahasiswa sekelas, pemilik, atau kolaborator', function () {
+    $pemilik = User::factory()->roleMahasiswa()->create(['kelas' => 'TI-3A']);
+    $sekelas = User::factory()->roleMahasiswa()->create(['kelas' => 'TI-3A']);
+    $bedaKelas = User::factory()->roleMahasiswa()->create(['kelas' => 'TI-3B']);
+
+    $proyekKelas = proyekUji($pemilik, ['nama' => 'Proyek Internal TI-3A', 'kelas' => 'TI-3A']);
+
+    $this->actingAs($sekelas)
+        ->get(route('proyek.index'))
+        ->assertOk()
+        ->assertSee('Proyek Internal TI-3A');
+
+    $this->actingAs($sekelas)
+        ->get(route('proyek.show', $proyekKelas))
+        ->assertOk();
+
+    $this->actingAs($bedaKelas)
+        ->get(route('proyek.index'))
+        ->assertOk()
+        ->assertDontSee('Proyek Internal TI-3A');
+
+    $this->actingAs($bedaKelas)
+        ->get(route('proyek.show', $proyekKelas))
+        ->assertForbidden();
+});

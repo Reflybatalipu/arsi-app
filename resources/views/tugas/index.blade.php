@@ -13,20 +13,39 @@
         @endcan
     </div>
 
-    {{-- Filter tenggat --}}
-    <div class="mb-4 flex flex-wrap gap-2 text-sm">
-        <a href="{{ route('tugas.index') }}"
-           class="chip {{ request('tenggat') === null ? 'chip-aktif' : '' }}">
-            <x-fa name="layer-group" /> Semua
-        </a>
-        <a href="{{ route('tugas.index', ['tenggat' => 'akan']) }}"
-           class="chip {{ request('tenggat') === 'akan' ? 'chip-aktif' : '' }}">
-            <x-fa name="calendar-day" /> Akan Datang
-        </a>
-        <a href="{{ route('tugas.index', ['tenggat' => 'lewat']) }}"
-           class="chip {{ request('tenggat') === 'lewat' ? 'chip-aktif' : '' }}">
-            <x-fa name="triangle-exclamation" /> Lewat Waktu
-        </a>
+    {{-- Filter tenggat & lingkup kelas --}}
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+        <div class="flex flex-wrap gap-2">
+            <a href="{{ route('tugas.index', array_filter(['lingkup' => request('lingkup')])) }}"
+               class="chip {{ request('tenggat') === null ? 'chip-aktif' : '' }}">
+                <x-fa name="layer-group" /> Semua
+            </a>
+            <a href="{{ route('tugas.index', array_filter(['tenggat' => 'akan', 'lingkup' => request('lingkup')])) }}"
+               class="chip {{ request('tenggat') === 'akan' ? 'chip-aktif' : '' }}">
+                <x-fa name="calendar-day" /> Akan Datang
+            </a>
+            <a href="{{ route('tugas.index', array_filter(['tenggat' => 'lewat', 'lingkup' => request('lingkup')])) }}"
+               class="chip {{ request('tenggat') === 'lewat' ? 'chip-aktif' : '' }}">
+                <x-fa name="triangle-exclamation" /> Lewat Waktu
+            </a>
+        </div>
+
+        @if (auth()->user()->kelas)
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('tugas.index', array_filter(['tenggat' => request('tenggat')])) }}"
+                   class="chip {{ request('lingkup') === null ? 'chip-aktif' : '' }}">
+                    Semua Lingkup
+                </a>
+                <a href="{{ route('tugas.index', array_filter(['tenggat' => request('tenggat'), 'lingkup' => 'kelas'])) }}"
+                   class="chip {{ request('lingkup') === 'kelas' ? 'chip-aktif' : '' }}">
+                    <x-fa name="users-rectangle" /> Kelas {{ auth()->user()->kelas }}
+                </a>
+                <a href="{{ route('tugas.index', array_filter(['tenggat' => request('tenggat'), 'lingkup' => 'umum'])) }}"
+                   class="chip {{ request('lingkup') === 'umum' ? 'chip-aktif' : '' }}">
+                    Lintas Kelas
+                </a>
+            </div>
+        @endif
     </div>
 
     @if ($tugas->isEmpty())
@@ -52,7 +71,11 @@
                                 <a href="{{ route('tugas.show', $item) }}" class="font-medium text-accent hover:underline">
                                     <x-fa name="list-check" class="mr-1.5 text-ink-4" />{{ $item->judul }}
                                 </a>
-                                <p class="mt-0.5 text-xs text-ink-3"><x-fa name="user" class="mr-1" />Oleh {{ $item->user->name }}</p>
+                                <p class="mt-0.5 text-xs text-ink-3">
+                                    <x-fa name="user" class="mr-1" />Oleh {{ $item->user->name }}
+                                    <span class="mx-1">·</span>
+                                    <x-fa name="users-rectangle" class="mr-1" />{{ $item->kelas ? 'Kelas '.$item->kelas : 'Semua Kelas' }}
+                                </p>
                             </td>
                             <td class="px-4 py-3 text-ink-2">
                                 {{ $item->mata_kuliah ?? '-' }}{{ $item->dosen ? ' · '.$item->dosen : '' }}

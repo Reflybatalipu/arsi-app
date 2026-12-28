@@ -55,13 +55,33 @@
 @endif
 
 {{-- Header sapaan --}}
-<div class="mb-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+<div class="mb-8 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
     <div>
         <h1 class="text-2xl font-bold tracking-tight">Halo, {{ auth()->user()->name }}</h1>
         <p class="text-sm text-ink-3">
-            Kamu masuk sebagai <span class="font-medium text-ink-2">{{ auth()->user()->role->label() }}</span>.
+            Kamu masuk sebagai <span class="font-medium text-ink-2">{{ auth()->user()->role->label() }}</span>
+            @if (auth()->user()->kelas)
+                di kelas <span class="font-medium text-accent">{{ auth()->user()->kelas }}</span>.
+            @else
+                <span class="text-ink-4">(belum memilih kelas)</span>.
+            @endif
             Atur waktumu antara tugas dan agenda hari ini.
         </p>
+
+        <details class="mt-2">
+            <summary class="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-accent hover:underline">
+                <x-fa name="users-rectangle" /> {{ auth()->user()->kelas ? 'Ubah kelas / angkatan' : 'Atur kelas / angkatan' }}
+            </summary>
+            <form method="POST" action="{{ route('profil.kelas.update') }}" class="mt-2 flex flex-wrap items-center gap-2">
+                @csrf
+                @method('PUT')
+                <input type="text" name="kelas" value="{{ old('kelas', auth()->user()->kelas) }}"
+                       placeholder="mis. TI-3A (kosongkan untuk umum)" class="input w-56 py-1.5 text-xs">
+                <button type="submit" class="btn btn-secondary btn-sm">
+                    <x-fa name="floppy-disk" /> Simpan Kelas
+                </button>
+            </form>
+        </details>
     </div>
     <a href="{{ route('tugas.index') }}" class="btn btn-primary">
         <x-fa name="list-check" /> Lihat Semua Tugas

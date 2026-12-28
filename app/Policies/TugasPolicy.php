@@ -16,11 +16,11 @@ class TugasPolicy
     }
 
     /**
-     * Semua pengguna login dapat melihat detail tugas.
+     * Pengguna login dapat melihat detail tugas umum atau sesuai kelasnya.
      */
     public function view(User $user, Tugas $tugas): bool
     {
-        return true;
+        return $tugas->bisaDiaksesOleh($user);
     }
 
     /**
@@ -48,10 +48,10 @@ class TugasPolicy
     }
 
     /**
-     * Semua pengguna login dapat menandai tugas selesai untuk dirinya sendiri.
+     * Pengguna login dapat menandai tugas selesai jika tugas berada di lingkupnya.
      */
     public function tandaiSelesai(User $user, Tugas $tugas): bool
     {
-        return true;
+        return $tugas->bisaDiaksesOleh($user);
     }
 }

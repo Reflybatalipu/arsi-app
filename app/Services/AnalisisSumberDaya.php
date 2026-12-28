@@ -10,25 +10,32 @@ use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * Mendeteksi bentrok beban kerja anggota:
+ * Mendeteksi bentrok beban kerja anggota sekaligus merekap estimasi biaya:
  * - dua tugas yang tanggalnya bertabrakan untuk orang yang sama;
- * - tugas yang jatuh pada rentang cuti pribadi anggota.
+ * - tugas yang jatuh pada rentang cuti pribadi anggota;
+ * - biaya per tugas, subtotal per anggota, dan total estimasi anggaran proyek.
  */
 class AnalisisSumberDaya
 {
     /**
      * @param  array<string, mixed>  $hasil  Hasil PenjadwalProyek::hitung()
      * @return array{
-     *     anggota: array<int, array{anggota: AnggotaProyek, penugasan: array<int, array{tugas: TugasProyek, mulai: Carbon, selesai: Carbon, peran: ?string, bentrok: bool}>, cuti: Collection<int, CutiAnggota>, bentrok: array<int, string>}>,
+     *     anggota: array<int, array{anggota: AnggotaProyek, penugasan: array<int, array{tugas: TugasProyek, mulai: Carbon, selesai: Carbon, durasi: int, biaya: float, peran: ?string, bentrok: bool}>, cuti: Collection<int, CutiAnggota>, bentrok: array<int, string>, total_hari_kerja: int, total_biaya: float}>,
      *     bentrok: array<int, array{anggota: AnggotaProyek, pesan: string}>,
-     *     jumlah_bentrok: int
+     *     jumlah_bentrok: int,
+     *     biaya_tugas: array<int, float>,
+     *     total_biaya: float,
+     *     total_hari_orang: int
      * }
      */
     public function analisis(Proyek $proyek, array $hasil): array
     {
-        $daftarAnggota = $proyek->anggota()->with(['cuti', 'tugas'])->orderBy('nama')->get();
+        $daftarAnggota = $proyek->anggota()->with(['user:id,name,email,kelas', 'cuti', 'tugas'])->orderBy('nama')->get();
         $hasilAnggota = [];
         $semuaBentrok = [];
+        $biayaTugas = [];
+        $totalBiayaProyek = 0.0;
+        $totalHariOrang = 0;
 
         foreach ($daftarAnggota as $anggota) {
             $tugasTerjadwal = $anggota->tugas
@@ -85,17 +92,32 @@ class AnalisisSumberDaya
                 }
             }
 
-            $penugasan = $tugasTerjadwal->map(function ($tugas) use ($hasil, $bentrokTugas) {
+            $tarifHarian = (float) ($anggota->biaya_harian ?? 0);
+            $hariAnggota = 0;
+            $biayaAnggota = 0.0;
+
+            $penugasan = $tugasTerjadwal->map(function ($tugas) use ($hasil, $bentrokTugas, $tarifHarian, &$biayaTugas, &$hariAnggota, &$biayaAnggota) {
                 $jadwal = $hasil['tugas'][$tugas->id];
+                $durasi = max(0, (int) ($jadwal['durasi'] ?? 0));
+                $biaya = round($tarifHarian * $durasi, 2);
+
+                $hariAnggota += $durasi;
+                $biayaAnggota += $biaya;
+                $biayaTugas[$tugas->id] = round(($biayaTugas[$tugas->id] ?? 0.0) + $biaya, 2);
 
                 return [
                     'tugas' => $tugas,
                     'mulai' => $jadwal['mulai'],
                     'selesai' => $jadwal['selesai'],
+                    'durasi' => $durasi,
+                    'biaya' => $biaya,
                     'peran' => $tugas->pivot?->peran,
                     'bentrok' => isset($bentrokTugas[$tugas->id]),
                 ];
             })->all();
+
+            $totalHariOrang += $hariAnggota;
+            $totalBiayaProyek += $biayaAnggota;
 
             foreach ($pesan as $teks) {
                 $semuaBentrok[] = ['anggota' => $anggota, 'pesan' => $teks];
@@ -106,6 +128,8 @@ class AnalisisSumberDaya
                 'penugasan' => $penugasan,
                 'cuti' => $anggota->cuti->sortBy('tanggal_mulai')->values(),
                 'bentrok' => $pesan,
+                'total_hari_kerja' => $hariAnggota,
+                'total_biaya' => round($biayaAnggota, 2),
             ];
         }
 
@@ -113,6 +137,9 @@ class AnalisisSumberDaya
             'anggota' => $hasilAnggota,
             'bentrok' => $semuaBentrok,
             'jumlah_bentrok' => count($semuaBentrok),
+            'biaya_tugas' => $biayaTugas,
+            'total_biaya' => round($totalBiayaProyek, 2),
+            'total_hari_orang' => $totalHariOrang,
         ];
     }
 }

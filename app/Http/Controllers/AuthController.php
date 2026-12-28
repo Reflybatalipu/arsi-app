@@ -75,4 +75,20 @@ class AuthController extends Controller
 
         return redirect()->route('login');
     }
+
+    /**
+     * Perbarui kelas/angkatan pengguna saat ini.
+     */
+    public function perbaruiKelas(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'kelas' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $request->user()->update([
+            'kelas' => $validated['kelas'] ?? null,
+        ]);
+
+        return back()->with('success', 'Kelas berhasil diperbarui.');
+    }
 }

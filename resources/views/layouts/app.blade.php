@@ -34,6 +34,11 @@
                         <x-fa name="circle-user" class="text-lg text-ink-4" />
                         {{ auth()->user()->name }}
                     </span>
+                    @if (auth()->user()->kelas)
+                        <span class="rounded-md border border-line bg-surface-2 px-2 py-0.5 text-xs font-medium text-ink-2">
+                            <x-fa name="users-rectangle" class="mr-1 text-ink-4" />{{ auth()->user()->kelas }}
+                        </span>
+                    @endif
                     <span class="rounded-md bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent">
                         <x-fa name="shield-halved" class="mr-1" />{{ auth()->user()->role->label() }}
                     </span>

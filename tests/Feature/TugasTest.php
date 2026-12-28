@@ -124,3 +124,88 @@ test('mahasiswa dapat menghapus tugas yang dibuat orang lain', function () {
         ->delete(route('tugas.destroy', $tugas))
         ->assertForbidden();
 });
+
+test('ketua tingkat dapat mengubah deskripsi tugas yang tenggatnya sudah lewat tanpa mengubah tanggal tenggat', function () {
+    $ketua = User::factory()->roleKetuaTingkat()->create();
+    $tanggalLewat = today()->subDays(5)->toDateString();
+
+    $tugas = Tugas::factory()->create([
+        'user_id' => $ketua->id,
+        'judul' => 'Tugas Lama',
+        'deskripsi' => 'Deskripsi awal',
+        'tenggat' => $tanggalLewat,
+    ]);
+
+    // Tetap memakai tenggat lama yang sudah lewat -> diizinkan.
+    $this->actingAs($ketua)
+        ->put(route('tugas.update', $tugas), [
+            'judul' => 'Tugas Lama Direvisi',
+            'deskripsi' => 'Tambahan penjelasan dosen.',
+            'tenggat' => $tanggalLewat,
+        ])
+        ->assertRedirect(route('tugas.show', $tugas));
+
+    expect($tugas->fresh()->judul)->toBe('Tugas Lama Direvisi')
+        ->and($tugas->fresh()->tenggat->toDateString())->toBe($tanggalLewat);
+
+    // Mengganti ke tanggal lampau lain yang berbeda tetap ditolak.
+    $this->actingAs($ketua)
+        ->from(route('tugas.edit', $tugas))
+        ->put(route('tugas.update', $tugas), [
+            'judul' => 'Tugas Lama Direvisi',
+            'tenggat' => today()->subDays(10)->toDateString(),
+        ])
+        ->assertSessionHasErrors('tenggat');
+});
+
+test('tugas berlingkup kelas hanya terlihat dan dapat diakses oleh mahasiswa sekelas atau pembuatnya', function () {
+    $ketuaA = User::factory()->roleKetuaTingkat()->create(['kelas' => 'TI-3A']);
+    $mhsA = User::factory()->roleMahasiswa()->create(['kelas' => 'ti-3a']);
+    $mhsB = User::factory()->roleMahasiswa()->create(['kelas' => 'TI-3B']);
+
+    $tugasKelasA = Tugas::factory()->create([
+        'user_id' => $ketuaA->id,
+        'judul' => 'Praktikum Jaringan TI-3A',
+        'kelas' => 'TI-3A',
+        'tenggat' => today()->addDays(2)->toDateString(),
+    ]);
+
+    $tugasUmum = Tugas::factory()->create([
+        'user_id' => $ketuaA->id,
+        'judul' => 'Kuliah Umum Fakultas',
+        'kelas' => null,
+        'tenggat' => today()->addDays(3)->toDateString(),
+    ]);
+
+    // Mahasiswa TI-3A melihat tugas kelasnya dan tugas umum.
+    $this->actingAs($mhsA)
+        ->get(route('tugas.index'))
+        ->assertOk()
+        ->assertSee('Praktikum Jaringan TI-3A')
+        ->assertSee('Kuliah Umum Fakultas');
+
+    $this->actingAs($mhsA)
+        ->post(route('tugas.selesai', $tugasKelasA))
+        ->assertRedirect();
+
+    // Mahasiswa TI-3B hanya melihat tugas umum, dan ditolak mengakses tugas TI-3A.
+    $this->actingAs($mhsB)
+        ->get(route('tugas.index'))
+        ->assertOk()
+        ->assertDontSee('Praktikum Jaringan TI-3A')
+        ->assertSee('Kuliah Umum Fakultas');
+
+    $this->actingAs($mhsB)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertDontSee('Praktikum Jaringan TI-3A')
+        ->assertSee('Kuliah Umum Fakultas');
+
+    $this->actingAs($mhsB)
+        ->get(route('tugas.show', $tugasKelasA))
+        ->assertForbidden();
+
+    $this->actingAs($mhsB)
+        ->post(route('tugas.selesai', $tugasKelasA))
+        ->assertForbidden();
+});

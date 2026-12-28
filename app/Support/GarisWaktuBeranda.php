@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\StatusTugasProyek;
 use App\Models\Proyek;
 use App\Models\Tugas;
 use App\Models\TugasProyek;
@@ -64,9 +65,9 @@ final class GarisWaktuBeranda
         $ringkasanProyek = [];
         $jumlahTugasProyek = 0;
 
-        // 1. Tugas proyek milik pengguna.
+        // 1. Tugas proyek milik pengguna atau tempat pengguna menjadi kolaborator.
         $daftarProyek = Proyek::query()
-            ->where('user_id', $user->id)
+            ->dikelolaAtauDiikuti($user)
             ->withCount(['tugasProyek', 'anggota'])
             ->orderBy('tanggal_mulai')
             ->get();
@@ -78,6 +79,8 @@ final class GarisWaktuBeranda
                 'proyek' => $proyek,
                 'selesai' => $hasil['siklik'] ? $proyek->tanggal_selesai : $hasil['selesai'],
                 'durasi' => $hasil['durasi_hari_kerja'],
+                'progres' => $hasil['progres'] ?? 0,
+                'kolaborator' => (int) $proyek->user_id !== $user->id,
                 'jumlah_tugas' => (int) $proyek->tugas_proyek_count,
                 'jumlah_anggota' => (int) $proyek->anggota_count,
                 'jumlah_kritis' => $hasil['siklik']
@@ -107,6 +110,11 @@ final class GarisWaktuBeranda
                     continue;
                 }
 
+                $statusTp = $jadwal['status'] ?? $tugas->status;
+                $progresTp = (int) ($jadwal['progres'] ?? $tugas->progres ?? 0);
+                $selesaiTp = $statusTp === StatusTugasProyek::Selesai;
+                $lewatTp = ! $selesaiTp && $jadwal['selesai']->copy()->endOfDay()->isPast();
+
                 $baris[] = [
                     'kunci' => 'proyek-'.$tugas->id,
                     'jenis' => self::JENIS_PROYEK,
@@ -114,9 +122,10 @@ final class GarisWaktuBeranda
                     'konteks' => $proyek->nama,
                     'mulai' => $mulai->lt($batasLampau) ? $batasLampau->copy() : $mulai,
                     'selesai' => $selesai->gt($batasMaju) ? $batasMaju->copy() : $selesai,
-                    'warna' => $tugas->warna ?: TugasProyek::WARNA_BAWAAN,
-                    'status' => 'aktif',
-                    'status_label' => 'Terjadwal',
+                    'warna' => $selesaiTp ? self::WARNA_SELESAI : ($tugas->warna ?: TugasProyek::WARNA_BAWAAN),
+                    'status' => $selesaiTp ? 'selesai' : ($lewatTp ? 'lewat' : 'aktif'),
+                    'status_label' => ($statusTp instanceof StatusTugasProyek ? $statusTp->label() : 'Terjadwal').' ('.$progresTp.'%)',
+                    'progres' => $progresTp,
                     'url' => route('proyek.tugas.show', [$proyek, $tugas]),
                     'ikon' => 'diagram-project',
                     'milestone' => false,
@@ -126,10 +135,11 @@ final class GarisWaktuBeranda
             }
         }
 
-        // 2. Tugas kuliah (semua pengguna, seperti daftar tugas di beranda).
+        // 2. Tugas kuliah (umum atau sesuai kelas pengguna).
         $tugasSelesaiIds = $user->tugasSelesai()->pluck('tugas_id');
 
         $daftarTugasKuliah = Tugas::query()
+            ->untukPengguna($user)
             ->whereNotNull('tenggat')
             ->whereDate('tenggat', '>=', $batasLampau->toDateString())
             ->whereDate('tenggat', '<=', $batasMaju->toDateString())

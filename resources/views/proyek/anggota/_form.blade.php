@@ -1,4 +1,22 @@
 <div class="space-y-4">
+    <div>
+        <label for="user_id" class="label"><x-fa name="user-check" class="text-ink-4" />Hubungkan Akun Pengguna (opsional)</label>
+        <select name="user_id" id="user_id" class="input cursor-pointer">
+            <option value="">— Tanpa akun (anggota eksternal) —</option>
+            @foreach ($daftarPengguna ?? [] as $akun)
+                <option value="{{ $akun->id }}"
+                        data-nama="{{ $akun->name }}"
+                        data-email="{{ $akun->email }}"
+                        @selected((string) old('user_id', $anggota->user_id ?? '') === (string) $akun->id)>
+                    {{ $akun->name }} ({{ $akun->email }}){{ $akun->kelas ? ' · Kelas '.$akun->kelas : '' }}
+                </option>
+            @endforeach
+        </select>
+        <p class="mt-1 text-xs text-ink-4">
+            <x-fa name="circle-info" class="mr-1" />Anggota yang terhubung ke akun dapat ikut mengelola tugas, ketergantungan, dan progres proyek ini.
+        </p>
+    </div>
+
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
             <label for="nama" class="label"><x-fa name="user" class="text-ink-4" />Nama Anggota</label>
@@ -32,3 +50,23 @@
         </p>
     </div>
 </div>
+
+@once
+    @push('scripts')
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const pilihAkun = document.getElementById('user_id');
+                const inputNama = document.getElementById('nama');
+                const inputEmail = document.getElementById('email');
+                if (!pilihAkun || !inputNama || !inputEmail) return;
+
+                pilihAkun.addEventListener('change', function () {
+                    const opsi = pilihAkun.options[pilihAkun.selectedIndex];
+                    if (!opsi || !opsi.value) return;
+                    if (opsi.dataset.nama) inputNama.value = opsi.dataset.nama;
+                    if (opsi.dataset.email) inputEmail.value = opsi.dataset.email;
+                });
+            });
+        </script>
+    @endpush
+@endonce
