@@ -1,7 +1,14 @@
-<img width="1367" height="671" alt="screencapture-127-0-0-1-8000-proyek-2-pert-2026-12-28-12_46_22 (1)" src="https://github.com/user-attachments/assets/179d42c7-2300-4af7-89c3-0856296c4c27" />
-<img width="1367" height="928" alt="screencapture-127-0-0-1-8000-proyek-2-gantt-2026-12-28-12_46_05 (1)" src="https://github.com/user-attachments/assets/67220caa-4425-434e-939b-b9990d6f9492" />
-<img width="1367" height="2065" alt="screencapture-127-0-0-1-8000-proyek-2-2026-12-28-12_45_48" src="https://github.com/user-attachments/assets/76200a38-1b3f-4c45-9c2a-fadf7ec41e32" />
+Halaman Beranda
 <img width="1367" height="2286" alt="screencapture-127-0-0-1-8000-dashboard-2026-12-28-12_46_41 (1)" src="https://github.com/user-attachments/assets/edc3929a-02bf-4807-b5ae-43203113ded8" />
+
+<img width="1367" height="2065" alt="screencapture-127-0-0-1-8000-proyek-2-2026-12-28-12_45_48" src="https://github.com/user-attachments/assets/76200a38-1b3f-4c45-9c2a-fadf7ec41e32" />
+
+<img width="1367" height="928" alt="screencapture-127-0-0-1-8000-proyek-2-gantt-2026-12-28-12_46_05 (1)" src="https://github.com/user-attachments/assets/67220caa-4425-434e-939b-b9990d6f9492" />
+
+<img width="1367" height="671" alt="screencapture-127-0-0-1-8000-proyek-2-pert-2026-12-28-12_46_22 (1)" src="https://github.com/user-attachments/assets/179d42c7-2300-4af7-89c3-0856296c4c27" />
+
+
+
 
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 
