@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Tugas;
 use App\Support\ActivityItem;
+use App\Support\GarisWaktuBeranda;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\View\View;
@@ -15,7 +16,7 @@ class DashboardController extends Controller
      * berdasarkan rekomendasi pengerjaan (tenggat paling dekat lebih dulu;
      * pada waktu yang sama, tugas selalu didahulukan).
      */
-    public function __invoke(Request $request): View
+    public function __invoke(Request $request, GarisWaktuBeranda $garisWaktuBeranda): View
     {
         $user = $request->user();
 
@@ -54,14 +55,18 @@ class DashboardController extends Controller
             ->take(5)
             ->values();
 
+        // Garis waktu ala Gantt: proyek milik pengguna + tugas kuliah + agenda.
+        $garisWaktu = $garisWaktuBeranda->susun($user);
+
         $statistik = [
             'tugas_aktif' => $tugasItems->where('selesai', false)->count(),
             'tugas_selesai' => $tugasItems->where('selesai', true)->count(),
             'agenda_total' => $agendaItems->count(),
+            'proyek' => count($garisWaktu['proyek']),
             'peringatan' => $notifikasi->count(),
         ];
 
-        return view('beranda', compact('items', 'notifikasi', 'rekomendasi', 'statistik'));
+        return view('beranda', compact('items', 'notifikasi', 'rekomendasi', 'statistik', 'garisWaktu'));
     }
 
     /**

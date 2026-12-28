@@ -69,12 +69,19 @@
 </div>
 
 {{-- Kartu statistik --}}
-<div class="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
+<div class="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
     <x-stat-card label="Tugas Aktif" :value="$statistik['tugas_aktif']" tone="blue" icon="list-check" />
     <x-stat-card label="Tugas Selesai" :value="$statistik['tugas_selesai']" tone="green" icon="circle-check" />
     <x-stat-card label="Agenda Saya" :value="$statistik['agenda_total']" tone="indigo" icon="calendar-days" />
+    <x-stat-card label="Proyek Saya" :value="$statistik['proyek']" tone="violet" icon="diagram-project" />
     <x-stat-card label="Peringatan" :value="$statistik['peringatan']" :tone="$statistik['peringatan'] > 0 ? 'red' : 'gray'" icon="bell" />
 </div>
+
+{{-- Garis waktu ala Gantt: proyek, tugas kuliah, dan agenda tersinkron --}}
+@include('beranda._garis-waktu', ['garisWaktu' => $garisWaktu])
+
+{{-- Ringkasan proyek milik pengguna --}}
+@include('beranda._proyek', ['garisWaktu' => $garisWaktu])
 
 {{-- Panel notifikasi peringatan --}}
 <section class="mb-8" id="peringatan">

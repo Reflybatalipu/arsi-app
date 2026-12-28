@@ -1,8 +1,12 @@
 <?php
 
 use App\Models\Agenda;
+use App\Models\Proyek;
 use App\Models\Tugas;
+use App\Models\TugasProyek;
 use App\Models\User;
+use App\Support\GarisWaktuBeranda;
+use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 uses(RefreshDatabase::class);
@@ -328,4 +332,136 @@ test('popup ringkasan prioritas tampil setelah login dan hilang saat dikunjungi 
     $this->get(route('dashboard'))
         ->assertOk()
         ->assertDontSee('id="popup-peringatan"', false);
+});
+
+test('beranda menampilkan diagram batang garis waktu dengan tugas proyek, tugas kuliah, dan agenda', function () {
+    $user = User::factory()->roleMahasiswa()->create();
+    $lain = User::factory()->roleMahasiswa()->create();
+
+    $proyek = Proyek::factory()->create([
+        'user_id' => $user->id,
+        'nama' => 'Proyek Capstone Beranda',
+        'tanggal_mulai' => today()->toDateString(),
+    ]);
+    $tugasProyek = TugasProyek::factory()->create([
+        'proyek_id' => $proyek->id,
+        'nama' => 'Rancang Arsitektur Beranda',
+        'durasi' => 3,
+    ]);
+
+    $tugas = Tugas::factory()->create([
+        'judul' => 'Tugas Kuliah Basis Data',
+        'tenggat' => today()->addDays(2)->toDateString(),
+    ]);
+    $agenda = Agenda::factory()->create([
+        'user_id' => $user->id,
+        'judul' => 'Agenda Rapat Himpunan',
+        'tanggal' => today()->addDays(4)->toDateString(),
+        'waktu' => '19:00',
+    ]);
+
+    // Data pengguna lain tidak boleh ikut di garis waktu beranda.
+    $proyekLain = Proyek::factory()->create([
+        'user_id' => $lain->id,
+        'nama' => 'Proyek Milik Orang Lain',
+        'tanggal_mulai' => today()->toDateString(),
+    ]);
+    TugasProyek::factory()->create([
+        'proyek_id' => $proyekLain->id,
+        'nama' => 'Tugas Proyek Orang Lain',
+        'durasi' => 1,
+    ]);
+    Agenda::factory()->create([
+        'user_id' => $lain->id,
+        'judul' => 'Agenda Rahasia Orang Lain',
+        'tanggal' => today()->addDay()->toDateString(),
+    ]);
+
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('Garis Waktu Tugas')
+        ->assertSee('data-tl-jenis="proyek"', false)
+        ->assertSee('data-tl-jenis="tugas"', false)
+        ->assertSee('data-tl-jenis="agenda"', false)
+        ->assertSee('Rancang Arsitektur Beranda')
+        ->assertSee('Tugas Kuliah Basis Data')
+        ->assertSee('Agenda Rapat Himpunan')
+        ->assertSee('Proyek Capstone Beranda')
+        ->assertSee('Proyek Saya')
+        ->assertSee(route('proyek.tugas.show', [$proyek, $tugasProyek]), false)
+        ->assertSee(route('tugas.show', $tugas), false)
+        ->assertSee(route('agenda.show', $agenda), false)
+        ->assertDontSee('Tugas Proyek Orang Lain')
+        ->assertDontSee('Agenda Rahasia Orang Lain')
+        ->assertDontSee('Proyek Milik Orang Lain');
+});
+
+test('garis waktu beranda tersinkron dengan perubahan tugas proyek, tugas kuliah, dan agenda', function () {
+    $user = User::factory()->roleMahasiswa()->create();
+    $senin = Carbon::parse('next monday')->startOfDay();
+
+    $proyek = Proyek::factory()->create([
+        'user_id' => $user->id,
+        'tanggal_mulai' => $senin->toDateString(),
+        'hari_kerja' => [1, 2, 3, 4, 5],
+    ]);
+    $tugasProyek = TugasProyek::factory()->create([
+        'proyek_id' => $proyek->id,
+        'nama' => 'Tugas Proyek Awal',
+        'durasi' => 2,
+    ]);
+    $tugas = Tugas::factory()->create([
+        'judul' => 'Tugas Kuliah Awal',
+        'tenggat' => $senin->copy()->addDays(3)->toDateString(),
+    ]);
+    $agenda = Agenda::factory()->create([
+        'user_id' => $user->id,
+        'judul' => 'Agenda Awal',
+        'tanggal' => $senin->copy()->addDays(4)->toDateString(),
+    ]);
+    $terlambat = Tugas::factory()->create([
+        'judul' => 'Tugas Kuliah Terlambat',
+        'tenggat' => today()->subDay()->toDateString(),
+    ]);
+
+    $garisWaktu = app(GarisWaktuBeranda::class)->susun($user);
+    $barisProyek = collect($garisWaktu['baris'])->firstWhere('kunci', 'proyek-'.$tugasProyek->id);
+    $barisTugas = collect($garisWaktu['baris'])->firstWhere('kunci', 'tugas-'.$tugas->id);
+    $barisTerlambat = collect($garisWaktu['baris'])->firstWhere('kunci', 'tugas-'.$terlambat->id);
+
+    expect($barisProyek)->not->toBeNull()
+        ->and($barisProyek['span'])->toBe(2)
+        ->and($barisProyek['selesai']->toDateString())->toBe($senin->copy()->addDay()->toDateString())
+        ->and($barisTugas['status'])->toBe('aktif')
+        ->and($barisTerlambat['status'])->toBe('lewat')
+        ->and($barisTerlambat['warna'])->toBe(GarisWaktuBeranda::WARNA_LEWAT);
+
+    // Perubahan data langsung tercermin tanpa menyimpan salinan apa pun.
+    $tugasProyek->update(['durasi' => 5]);
+    $tugas->update(['tenggat' => $senin->copy()->addDays(12)->toDateString()]);
+    $agenda->update(['tanggal' => $senin->copy()->addDays(10)->toDateString()]);
+    $user->tugasSelesai()->attach($tugas->id);
+
+    $garisWaktu = app(GarisWaktuBeranda::class)->susun($user);
+    $barisProyek = collect($garisWaktu['baris'])->firstWhere('kunci', 'proyek-'.$tugasProyek->id);
+    $barisTugas = collect($garisWaktu['baris'])->firstWhere('kunci', 'tugas-'.$tugas->id);
+    $barisAgenda = collect($garisWaktu['baris'])->firstWhere('kunci', 'agenda-'.$agenda->id);
+
+    expect($barisProyek['span'])->toBe(5)
+        ->and($barisProyek['selesai']->toDateString())->toBe($senin->copy()->addDays(4)->toDateString())
+        ->and($barisTugas['mulai']->toDateString())->toBe($senin->copy()->addDays(12)->toDateString())
+        ->and($barisTugas['status'])->toBe('selesai')
+        ->and($barisTugas['warna'])->toBe(GarisWaktuBeranda::WARNA_SELESAI)
+        ->and($barisAgenda['mulai']->toDateString())->toBe($senin->copy()->addDays(10)->toDateString());
+});
+
+test('beranda tetap tampil dengan keadaan kosong saat belum ada jadwal dan proyek', function () {
+    $user = User::factory()->roleMahasiswa()->create();
+
+    $this->actingAs($user)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('Belum ada jadwal untuk ditampilkan')
+        ->assertSee('Belum ada proyek');
 });
