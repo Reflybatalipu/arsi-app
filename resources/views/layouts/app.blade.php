@@ -20,6 +20,9 @@
                 <a href="{{ route('tugas.index') }}" class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-ink-2 transition hover:bg-hover">
                     <x-fa name="list-check" /> Tugas
                 </a>
+                <a href="{{ route('proyek.index') }}" class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-ink-2 transition hover:bg-hover">
+                    <x-fa name="diagram-project" /> Proyek
+                </a>
                 <a href="{{ route('agenda.index') }}" class="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-ink-2 transition hover:bg-hover">
                     <x-fa name="calendar-days" /> Agenda
                 </a>

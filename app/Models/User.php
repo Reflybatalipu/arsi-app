@@ -77,4 +77,14 @@ class User extends Authenticatable
     {
         return $this->hasMany(Agenda::class);
     }
+
+    /**
+     * Proyek yang dikelola pengguna ini.
+     *
+     * @return HasMany<Proyek, $this>
+     */
+    public function proyek(): HasMany
+    {
+        return $this->hasMany(Proyek::class);
+    }
 }
